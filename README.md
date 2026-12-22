@@ -28,3 +28,4 @@ In development a floating role switcher (bug icon, bottom-left) lets you jump be
 - `components/tournament/PaymentStep.tsx` — mock payment; replace with Razorpay checkout using the same props.
 - Set `NEXT_PUBLIC_SITE_URL` for canonical URLs, sitemap and share links.
 - Legal pages contain `[EDIT: …]` placeholders for company name, address, GST, email and grievance officer.
+"# gamesxtournament-frontend" 
