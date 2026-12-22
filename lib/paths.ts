@@ -5,3 +5,9 @@ export const gamePath = (g: Pick<Game, "id" | "slug">) => `/games/${g.slug || g.
 export const tournamentPath = (t: Pick<Tournament, "id" | "slug">) => `/tournaments/${t.slug || t.id}`;
 export const postPath = (p: Pick<Post, "type" | "slug">) => `/${p.type}/${p.slug}`;
 export const leaderboardPath = (t: Pick<Tournament, "id" | "slug">) => `/leaderboard/${t.slug || t.id}`;
+
+/** Admin URLs use the slug too. The id is used only when the slug would clash with /new or be read as an id. */
+const adminKey = (x: { id: string; slug?: string }) => (x.slug && x.slug !== "new" && !/^\d+$/.test(x.slug) ? x.slug : x.id);
+export const adminTournamentPath = (t: Pick<Tournament, "id" | "slug">) => `/admin/tournaments/${adminKey(t)}`;
+export const adminGamePath = (g: Pick<Game, "id" | "slug">) => `/admin/games/${adminKey(g)}`;
+export const adminPostPath = (p: Pick<Post, "id" | "type" | "slug">) => `/admin/${p.type}/${adminKey(p)}`;

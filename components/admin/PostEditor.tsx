@@ -11,7 +11,7 @@ import { useApi } from "@/hooks/useApi";
 import { useNow } from "@/hooks/useNow";
 import { useAuth } from "@/lib/auth";
 import { POST_DEFAULT_IMAGE } from "@/lib/images";
-import { postPath } from "@/lib/paths";
+import { adminPostPath, postPath } from "@/lib/paths";
 import { seoFormSchema } from "@/lib/validation";
 import type { Post, PostInput, PostType } from "@/lib/types";
 import { Button, LinkButton } from "@/components/ui/Button";
@@ -25,6 +25,7 @@ import { AdminPageHeader } from "./AdminShell";
 import { POST_TYPE_META } from "./AdminPosts";
 import { ImageField, IMAGE_VALUE_RE } from "./ImageField";
 import { EMPTY_SEO, htmlToText, SeoFields } from "./SeoFields";
+import { useSlugUrl } from "@/hooks/useSlugUrl";
 
 const IST_OFFSET_MS = 330 * 60_000;
 /** ISO time → "YYYY-MM-DDTHH:mm" in IST, for <input type="datetime-local">. */
@@ -218,6 +219,7 @@ export function EditPost({ type, params }: { type: PostType; params: Promise<{ i
   const { id } = use(params);
   const meta = POST_TYPE_META[type];
   const { data, initialLoading } = useApi(() => adminApi.getPost(type, id), `admin-post:${type}:${id}`);
+  useSlugUrl(data ? adminPostPath(data) : undefined);
   if (initialLoading) return <PostEditorSkeleton />;
   if (!data) return <EmptyState title="Post not found" description="It may have been deleted." action={<LinkButton href={meta.adminPath}>Back to {meta.title}</LinkButton>} />;
   return (

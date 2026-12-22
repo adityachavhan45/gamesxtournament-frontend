@@ -9,6 +9,7 @@ export async function stats(): Promise<AdminStats> {
 
 export interface AdminRegistrationRow extends Registration {
   tournamentTitle: string;
+  tournamentSlug?: string;
   userName: string;
   userEmail?: string;
   entryFee?: number;
@@ -58,6 +59,11 @@ export async function tournamentRegistrations(id: string): Promise<AdminRegistra
   return registrations;
 }
 
+/** Removes one team, frees its slot and refunds the entry fee to the player's wallet. */
+export async function removeRegistration(id: string, registrationId: string, input: { reason: string }): Promise<{ registration: Registration; refunded: number }> {
+  return api(`/admin/tournaments/${seg(id)}/registrations/${seg(registrationId)}/remove`, { method: "POST", json: input });
+}
+
 export interface PrizePayoutReport {
   paid: { teamName: string; amount: number }[];
   alreadyPaid: { teamName: string; amount: number }[];
@@ -81,6 +87,7 @@ export interface ResultInput {
   rank: number;
   kills: number;
   placementPoints: number;
+  /** Survival prize only; the backend adds the kill prize. */
   prize: number;
 }
 

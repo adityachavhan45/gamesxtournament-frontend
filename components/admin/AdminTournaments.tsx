@@ -8,6 +8,7 @@ import { describeCleanup } from "@/lib/api/admin";
 import { useApi } from "@/hooks/useApi";
 import { useResetOnHide } from "@/hooks/useResetOnHide";
 import { formatINR, formatIST, teamSizeLabel } from "@/lib/format";
+import { prizeTypeLabel } from "@/lib/prizes";
 import type { Tournament, TournamentStatus } from "@/lib/types";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Field";
@@ -18,6 +19,7 @@ import { useToast } from "@/components/ui/Toast";
 import { GameBadge, StatusBadge } from "@/components/tournament/GameBadge";
 import { AdminPageHeader } from "./AdminShell";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { adminTournamentPath } from "@/lib/paths";
 
 const STATUSES: TournamentStatus[] = ["upcoming", "live", "completed", "cancelled"];
 
@@ -70,10 +72,12 @@ export function AdminTournaments() {
             {data.map((t) => (
               <TR key={t.id}>
                 <TD className="font-medium">
-                  <Link href={`/admin/tournaments/${t.id}`} className="hover:text-primary">
+                  <Link href={adminTournamentPath(t)} className="hover:text-primary">
                     {t.title}
                   </Link>
-                  <p className="text-xs text-muted">{t.map}</p>
+                  <p className="text-xs text-muted">
+                    {t.map} · {prizeTypeLabel(t)}
+                  </p>
                 </TD>
                 <TD>
                   <span className="flex items-center gap-2">
@@ -90,10 +94,10 @@ export function AdminTournaments() {
                 </TD>
                 <TD>
                   <div className="flex justify-end gap-1">
-                    <LinkButton href={`/admin/tournaments/${t.id}`} variant="ghost" size="sm" aria-label={`Manage ${t.title}`}>
+                    <LinkButton href={adminTournamentPath(t)} variant="ghost" size="sm" aria-label={`Manage ${t.title}`}>
                       <Settings2 className="size-4" aria-hidden />
                     </LinkButton>
-                    <LinkButton href={`/admin/tournaments/${t.id}/edit`} variant="ghost" size="sm" aria-label={`Edit ${t.title}`}>
+                    <LinkButton href={`${adminTournamentPath(t)}/edit`} variant="ghost" size="sm" aria-label={`Edit ${t.title}`}>
                       <Pencil className="size-4" aria-hidden />
                     </LinkButton>
                     <Button variant="ghost" size="sm" aria-label={`Cancel ${t.title}`} disabled={t.status === "completed" || t.status === "cancelled"} onClick={() => setCancelling(t)}>

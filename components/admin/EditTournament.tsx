@@ -8,10 +8,13 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { AdminPageHeader } from "./AdminShell";
 import { ManageTournamentSkeleton } from "./ManageTournament";
 import { TournamentForm } from "./TournamentForm";
+import { useSlugUrl } from "@/hooks/useSlugUrl";
+import { adminTournamentPath } from "@/lib/paths";
 
 export function EditTournament({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { data, initialLoading } = useApi(() => adminApi.getTournament(id), `edit:${id}`);
+  useSlugUrl(data ? `${adminTournamentPath(data)}/edit` : undefined);
   if (initialLoading) return <ManageTournamentSkeleton />;
   if (!data) return <EmptyState title="Tournament not found" action={<LinkButton href="/admin/tournaments">Back</LinkButton>} />;
   return (

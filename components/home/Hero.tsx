@@ -14,11 +14,13 @@ import { Progress } from "@/components/ui/Progress";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useGameLabel } from "@/components/tournament/GameBadge";
 import { tournamentPath } from "@/lib/paths";
+import { prizeHeadline } from "@/lib/prizes";
 import type { Tournament } from "@/lib/types";
 
 function NextUpCard({ t }: { t: Tournament }) {
   const { name, game } = useGameLabel(t.game);
   const left = Math.max(0, t.slots - t.filledSlots);
+  const prize = prizeHeadline(t);
 
   return (
     <div className="relative mx-auto w-full max-w-md lg:max-w-none">
@@ -65,9 +67,10 @@ function NextUpCard({ t }: { t: Tournament }) {
           <dl className="mt-4 grid grid-cols-3 gap-2 text-sm">
             <div className="rounded-lg bg-primary/10 px-2.5 py-2 ring-1 ring-primary/20">
               <dt className="flex items-center gap-1 text-xs text-primary/90">
-                <Trophy className="size-3.5" aria-hidden /> Prize<span className="hidden min-[400px]:inline"> pool</span>
+                <Trophy className="size-3.5" aria-hidden /> {prize.label === "Prize pool" ? <>Prize<span className="hidden min-[400px]:inline"> pool</span></> : prize.label}
               </dt>
-              <dd className="mt-0.5 text-[15px] font-semibold tabular-nums text-fg">{formatINR(t.prizePool)}</dd>
+              <dd className="mt-0.5 text-[15px] font-semibold tabular-nums text-fg">{prize.value}</dd>
+              {prize.extra && <dd className="text-[11px] font-medium tabular-nums text-primary">{prize.extra}</dd>}
             </div>
             <div className="rounded-lg bg-surface-2 px-2.5 py-2">
               <dt className="text-xs text-muted">Entry</dt>

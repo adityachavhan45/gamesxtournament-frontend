@@ -25,6 +25,7 @@ import { PrizeTable } from "./PrizeTable";
 import { RegisteredTeams } from "./RegisteredTeams";
 import { RoomDetailsCard } from "./RoomDetailsCard";
 import { leaderboardPath, tournamentPath } from "@/lib/paths";
+import { prizeHeadline, prizeTypeLabel } from "@/lib/prizes";
 
 export function TournamentDetailSkeleton() {
   return (
@@ -43,10 +44,12 @@ export function TournamentDetailSkeleton() {
 interface DetailViewProps {
   tournament: Tournament;
   registered: boolean;
+  /** An admin removed this player's team; they may join again while registrations are open. */
+  removed?: boolean;
   onJoined: () => void;
 }
 
-function JoinAction({ tournament: t, registered, onOpen }: { tournament: Tournament; registered: boolean; onOpen: () => void }) {
+function JoinAction({ tournament: t, registered, removed, onOpen }: { tournament: Tournament; registered: boolean; removed: boolean; onOpen: () => void }) {
   const { ready, user } = useAuth();
   if (registered) return <p className="rounded-lg bg-success/15 px-4 py-2.5 text-center text-sm font-semibold text-success">✓ You&apos;re registered</p>;
   if (t.status !== "upcoming") return <Button disabled fullWidth>Registrations closed</Button>;
@@ -58,13 +61,16 @@ function JoinAction({ tournament: t, registered, onOpen }: { tournament: Tournam
       </LinkButton>
     );
   return (
-    <Button onClick={onOpen} fullWidth size="lg" disabled={!ready}>
-      Join · {t.entryFee === 0 ? "FREE" : formatINR(t.entryFee)}
-    </Button>
+    <>
+      {removed && <p className="mb-2 text-center text-xs text-muted">The organiser removed your earlier entry. You can join again.</p>}
+      <Button onClick={onOpen} fullWidth size="lg" disabled={!ready}>
+        Join · {t.entryFee === 0 ? "FREE" : formatINR(t.entryFee)}
+      </Button>
+    </>
   );
 }
 
-export function TournamentDetailView({ tournament: t, registered, onJoined }: DetailViewProps) {
+export function TournamentDetailView({ tournament: t, registered, removed = false, onJoined }: DetailViewProps) {
   const [joinOpen, setJoinOpen] = useState(false);
   const [teamsKey, setTeamsKey] = useState(0);
   useResetOnHide(() => setJoinOpen(false));
@@ -73,8 +79,9 @@ export function TournamentDetailView({ tournament: t, registered, onJoined }: De
   const left = Math.max(0, t.slots - t.filledSlots);
   const image = tournamentImage(t, game);
 
+  const prize = prizeHeadline(t);
   const stats = [
-    { icon: Trophy, label: "Prize pool", value: formatINR(t.prizePool), highlight: true },
+    { icon: Trophy, label: prize.label, value: prize.value, extra: prize.extra, highlight: true },
     { icon: Coins, label: "Entry fee", value: t.entryFee === 0 ? "Free" : formatINR(t.entryFee) },
     { icon: Users, label: "Slots left", value: t.status === "upcoming" ? (left > 0 ? `${left} / ${t.slots}` : "Full") : `${t.filledSlots} / ${t.slots}` },
   ];
@@ -85,7 +92,7 @@ export function TournamentDetailView({ tournament: t, registered, onJoined }: De
     { icon: Monitor, label: "Platform", value: game ? PLATFORM_LABEL[game.platform] : "-" },
     { icon: MapPin, label: "Map / Mode", value: t.map || "-" },
     { icon: CalendarClock, label: "Starts", value: formatIST(t.startTime) },
-    { icon: Coins, label: "Entry fee", value: t.entryFee === 0 ? "Free" : formatINR(t.entryFee) },
+    { icon: Trophy, label: "Prize type", value: prizeTypeLabel(t) },
   ];
 
   return (
@@ -133,12 +140,13 @@ export function TournamentDetailView({ tournament: t, registered, onJoined }: De
             )}
 
             <dl className="mt-5 grid max-w-lg grid-cols-3 gap-2">
-              {stats.map(({ icon: Icon, label, value, highlight }) => (
+              {stats.map(({ icon: Icon, label, value, extra, highlight }) => (
                 <div key={label} className={cn("min-w-0 rounded-lg px-2.5 py-2 sm:px-3 sm:py-2.5", highlight ? "bg-primary/10 ring-1 ring-primary/25" : "bg-bg/50 ring-1 ring-border")}>
                   <dt className={cn("flex items-center gap-1 text-[11px] sm:text-xs", highlight ? "text-primary" : "text-muted")}>
                     <Icon className="size-3.5 shrink-0 max-[399px]:hidden" aria-hidden /> <span className="leading-tight">{label}</span>
                   </dt>
                   <dd className="mt-0.5 text-sm font-semibold tabular-nums sm:text-base">{value}</dd>
+                  {extra && <dd className="text-[11px] font-medium tabular-nums text-primary sm:text-xs">{extra}</dd>}
                 </div>
               ))}
             </dl>
@@ -165,9 +173,9 @@ export function TournamentDetailView({ tournament: t, registered, onJoined }: De
           </section>
 
           <Card>
-            <CardHeader title={<span className="flex items-center gap-2"><Trophy className="size-5 text-gold" aria-hidden /> Prize breakup</span>} />
+            <CardHeader title={<span className="flex items-center gap-2"><Trophy className="size-5 text-gold" aria-hidden /> Prizes</span>} />
             <CardBody>
-              <PrizeTable rows={t.prizeBreakup} />
+              <PrizeTable tournament={t} />
             </CardBody>
           </Card>
 
@@ -216,8 +224,9 @@ export function TournamentDetailView({ tournament: t, registered, onJoined }: De
                 <p className="font-display text-2xl font-semibold tabular-nums tracking-tight">{t.entryFee === 0 ? "Free" : formatINR(t.entryFee)}</p>
               </div>
               <div className="text-right">
-                <p className="text-xs text-muted">Prize pool</p>
-                <p className="font-display text-lg font-semibold tabular-nums text-primary">{formatINR(t.prizePool)}</p>
+                <p className="text-xs text-muted">{prize.label}</p>
+                <p className="font-display text-lg font-semibold tabular-nums text-primary">{prize.value}</p>
+                {prize.extra && <p className="text-xs font-medium tabular-nums text-primary">{prize.extra}</p>}
               </div>
             </div>
             <div className="mt-4">
@@ -230,7 +239,7 @@ export function TournamentDetailView({ tournament: t, registered, onJoined }: De
               </div>
             </div>
             <div className="mt-4">
-              <JoinAction tournament={t} registered={registered} onOpen={() => setJoinOpen(true)} />
+              <JoinAction tournament={t} registered={registered} removed={removed} onOpen={() => setJoinOpen(true)} />
             </div>
           </div>
           <RoomDetailsCard tournament={t} registered={registered} />
@@ -291,6 +300,7 @@ export function TournamentDetail({ params, initial }: { params: Promise<{ id: st
     <TournamentDetailView
       tournament={reg.data?.room ? { ...live.tournament, ...reg.data.room } : live.tournament}
       registered={registered}
+      removed={!!reg.data?.registration.removedAt}
       onJoined={() => {
         live.refresh();
         reg.refetch();

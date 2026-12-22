@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import { useFieldArray, useForm, useWatch, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Plus, Trash2 } from "lucide-react";
@@ -13,11 +13,13 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { gameImage } from "@/lib/images";
 import { ImageField, IMAGE_VALUE_RE } from "./ImageField";
+import { PublishSwitch } from "./AdminPosts";
 import { EMPTY_SEO, SeoFields } from "./SeoFields";
 import { seoFormSchema } from "@/lib/validation";
 import { defaultTournamentDescription } from "@/lib/seoDefaults";
 import { Input, Select, Textarea } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
+import { adminTournamentPath } from "@/lib/paths";
 
 const num = (label: string, min = 0) =>
   z.number({ message: `${label} is required` }).refine((v) => Number.isFinite(v), `${label} is required`).refine((v) => v >= min, `${label} must be at least ${min}`);
@@ -33,6 +35,9 @@ const schema = z
       .trim()
       .refine((v) => !v || IMAGE_VALUE_RE.test(v), "Enter a full image URL starting with https://"),
     entryFee: num("Entry fee"),
+    survivalBased: z.boolean(),
+    killBased: z.boolean(),
+    perKillPrize: num("Prize per kill", 1).refine((v) => Number.isInteger(v), "Whole rupees only"),
     prizePool: num("Prize pool"),
     slots: num("Slots", 2),
     startTime: z.string().min(1, "Start time is required"),
@@ -45,9 +50,30 @@ const schema = z
   .refine((v) => v.prizeBreakup.reduce((s, r) => s + (r.amount || 0), 0) <= v.prizePool, {
     path: ["prizeBreakup"],
     message: "Prize breakup total exceeds the prize pool",
-  });
+  })
+  .refine((v) => v.survivalBased || v.killBased, { path: ["survivalBased"], message: "Turn on at least one prize type" });
 
 type Values = z.infer<typeof schema>;
+
+/** Fields of a switched-off prize type are hidden, so they must not block saving: check valid stand-ins instead. */
+const resolver: Resolver<Values> = (values, context, options) =>
+  zodResolver(schema)(
+    {
+      ...values,
+      ...(values.survivalBased ? {} : { prizePool: 0, prizeBreakup: [{ rank: "-", amount: 0 }] }),
+      ...(values.killBased ? {} : { perKillPrize: 1 }),
+    },
+    context,
+    options,
+  );
+
+const DEFAULT_BREAKUP = [
+  { rank: "1st", amount: 1000 },
+  { rank: "2nd", amount: 600 },
+  { rank: "3rd", amount: 400 },
+];
+const DEFAULT_POOL = 2000;
+const DEFAULT_PER_KILL = 10;
 
 function toValues(t?: Tournament): Values {
   return t
@@ -58,11 +84,14 @@ function toValues(t?: Tournament): Values {
         map: t.map,
         image: t.image ?? "",
         entryFee: t.entryFee,
-        prizePool: t.prizePool,
+        survivalBased: t.survivalBased,
+        killBased: t.killBased,
+        perKillPrize: t.killBased ? t.perKillPrize : DEFAULT_PER_KILL,
+        prizePool: t.survivalBased ? t.prizePool : DEFAULT_POOL,
         slots: t.slots,
         startTime: toISTInput(t.startTime),
         rules: t.rules.join("\n"),
-        prizeBreakup: t.prizeBreakup.map((r) => ({ ...r })),
+        prizeBreakup: (t.survivalBased ? t.prizeBreakup : DEFAULT_BREAKUP).map((r) => ({ ...r })),
         seo: t.seo ? { ...EMPTY_SEO, ...t.seo, slug: t.slug ?? "" } : EMPTY_SEO,
       }
     : {
@@ -72,17 +101,28 @@ function toValues(t?: Tournament): Values {
         map: "Erangel",
         image: "",
         entryFee: 50,
-        prizePool: 2000,
+        survivalBased: true,
+        killBased: false,
+        perKillPrize: DEFAULT_PER_KILL,
+        prizePool: DEFAULT_POOL,
         slots: 25,
         startTime: "",
         rules: "Mobile devices only. No emulators.\nJoin the room within 10 minutes of release.\nUse only registered IGN and UID.",
-        prizeBreakup: [
-          { rank: "1st", amount: 1000 },
-          { rank: "2nd", amount: 600 },
-          { rank: "3rd", amount: 400 },
-        ],
+        prizeBreakup: DEFAULT_BREAKUP.map((r) => ({ ...r })),
         seo: EMPTY_SEO,
       };
+}
+
+function PrizeToggle({ title, description, checked, onChange }: { title: string; description: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className={`flex items-center justify-between gap-3 rounded-xl border p-3 ${checked ? "border-success/40 bg-success/5" : "border-border"}`}>
+      <div>
+        <p className="text-sm font-semibold">{title}</p>
+        <p className="text-xs text-muted">{description}</p>
+      </div>
+      <PublishSwitch checked={checked} onChange={onChange} label={`${title} prizes`} />
+    </div>
+  );
 }
 
 export function TournamentForm({ tournament }: { tournament?: Tournament }) {
@@ -95,7 +135,7 @@ export function TournamentForm({ tournament }: { tournament?: Tournament }) {
     setValue,
     getValues,
     formState: { errors, isSubmitting },
-  } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: toValues(tournament), mode: "onTouched" });
+  } = useForm<Values>({ resolver, defaultValues: toValues(tournament), mode: "onTouched" });
   const { games, getGame } = useGames();
   const gameId = useWatch({ control, name: "game" });
   const selectedGame = getGame(gameId);
@@ -114,6 +154,7 @@ export function TournamentForm({ tournament }: { tournament?: Tournament }) {
 
   const breakup = useWatch({ control, name: "prizeBreakup" });
   const pool = useWatch({ control, name: "prizePool" });
+  const [survivalBased, killBased, perKillPrize] = useWatch({ control, name: ["survivalBased", "killBased", "perKillPrize"] });
   const total = (breakup ?? []).reduce((s: number, r: { amount: number }) => s + (Number(r.amount) || 0), 0);
 
   async function onSubmit(v: Values) {
@@ -124,17 +165,20 @@ export function TournamentForm({ tournament }: { tournament?: Tournament }) {
       map: v.map,
       image: v.image || undefined,
       entryFee: v.entryFee,
-      prizePool: v.prizePool,
+      survivalBased: v.survivalBased,
+      killBased: v.killBased,
+      perKillPrize: v.killBased ? v.perKillPrize : 0,
+      prizePool: v.survivalBased ? v.prizePool : 0,
       slots: v.slots,
       startTime: fromISTInput(v.startTime),
       rules: v.rules.split("\n").map((r) => r.trim()).filter(Boolean),
-      prizeBreakup: v.prizeBreakup,
+      prizeBreakup: v.survivalBased ? v.prizeBreakup : [],
       seo: v.seo,
     };
     try {
       const saved = tournament ? await adminApi.updateTournament(tournament.id, input) : await adminApi.createTournament(input);
       toast.success(tournament ? "Tournament updated" : "Tournament created", saved.title);
-      router.push(`/admin/tournaments/${saved.id}`);
+      router.push(adminTournamentPath(saved));
     } catch (e) {
       toast.error("Couldn't save tournament", e instanceof Error ? e.message : undefined);
     }
@@ -172,42 +216,70 @@ export function TournamentForm({ tournament }: { tournament?: Tournament }) {
 
       <Card>
         <CardHeader title="Entry & prizes" />
-        <CardBody className="grid gap-4 sm:grid-cols-3">
-          <Input label="Entry fee (₹)" type="number" min={0} inputMode="numeric" required hint="0 = free" error={errors.entryFee?.message} {...register("entryFee", numOpts)} />
-          <Input label="Prize pool (₹)" type="number" min={0} inputMode="numeric" required error={errors.prizePool?.message} {...register("prizePool", numOpts)} />
-          <Input label="Slots (teams)" type="number" min={2} inputMode="numeric" required error={errors.slots?.message} {...register("slots", numOpts)} />
+        <CardBody className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <PrizeToggle
+              title="Survival based"
+              description="Prizes by rank: 1st, 2nd, 3rd…"
+              checked={survivalBased}
+              onChange={(v) => setValue("survivalBased", v, { shouldDirty: true })}
+            />
+            <PrizeToggle
+              title="Kill based"
+              description={survivalBased ? "Money per kill for teams that don't win a rank prize." : "Money per kill for every team."}
+              checked={killBased}
+              onChange={(v) => setValue("killBased", v, { shouldDirty: true })}
+            />
+          </div>
+          {!survivalBased && !killBased && (
+            <p role="alert" className="text-xs text-danger">
+              Turn on at least one prize type.
+            </p>
+          )}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input label="Entry fee (₹)" type="number" min={0} inputMode="numeric" required hint="0 = free" error={errors.entryFee?.message} {...register("entryFee", numOpts)} />
+            <Input label="Slots (teams)" type="number" min={2} inputMode="numeric" required error={errors.slots?.message} {...register("slots", numOpts)} />
+            {survivalBased && (
+              <Input label="Prize pool (₹)" type="number" min={0} inputMode="numeric" required hint="For survival prizes" error={errors.prizePool?.message} {...register("prizePool", numOpts)} />
+            )}
+            {killBased && (
+              <Input label="Prize per kill (₹)" type="number" min={1} inputMode="numeric" required hint={survivalBased ? "Paid on top of the prize pool" : undefined} error={errors.perKillPrize?.message} {...register("perKillPrize", numOpts)} />
+            )}
+          </div>
         </CardBody>
       </Card>
 
-      <Card>
-        <CardHeader
-          title="Prize breakup"
-          action={
-            <Button size="sm" variant="outline" icon={<Plus className="size-4" />} onClick={() => append({ rank: `${fields.length + 1}th`, amount: 0 })}>
-              Add row
-            </Button>
-          }
-        />
-        <CardBody className="space-y-3">
-          {fields.map((f: { id: string }, i: number) => (
-            <div key={f.id} className="grid grid-cols-[1fr_1fr_auto] items-start gap-2">
-              <Input label="Rank" aria-label={`Rank label for row ${i + 1}`} error={errors.prizeBreakup?.[i]?.rank?.message} {...register(`prizeBreakup.${i}.rank` as const)} />
-              <Input label="Amount (₹)" type="number" min={0} inputMode="numeric" error={errors.prizeBreakup?.[i]?.amount?.message} {...register(`prizeBreakup.${i}.amount` as const, numOpts)} />
-              <Button variant="ghost" className="mt-6" aria-label={`Remove prize row ${i + 1}`} disabled={fields.length === 1} onClick={() => remove(i)}>
-                <Trash2 className="size-4 text-danger" aria-hidden />
+      {survivalBased && (
+        <Card>
+          <CardHeader
+            title="Survival prize breakup"
+            action={
+              <Button size="sm" variant="outline" icon={<Plus className="size-4" />} onClick={() => append({ rank: `${fields.length + 1}th`, amount: 0 })}>
+                Add row
               </Button>
-            </div>
-          ))}
-          <p className={`text-sm ${total > (pool || 0) ? "text-danger" : "text-muted"}`}>
-            Total: {formatINR(total)} of {formatINR(pool || 0)} prize pool
-          </p>
-          {(errors.prizeBreakup?.root?.message || errors.prizeBreakup?.message) && (
-            <p role="alert" className="text-xs text-danger">
-              {errors.prizeBreakup?.root?.message ?? errors.prizeBreakup?.message}
+            }
+          />
+          <CardBody className="space-y-3">
+            {fields.map((f: { id: string }, i: number) => (
+              <div key={f.id} className="grid grid-cols-[1fr_1fr_auto] items-start gap-2">
+                <Input label="Rank" aria-label={`Rank label for row ${i + 1}`} error={errors.prizeBreakup?.[i]?.rank?.message} {...register(`prizeBreakup.${i}.rank` as const)} />
+                <Input label="Amount (₹)" type="number" min={0} inputMode="numeric" error={errors.prizeBreakup?.[i]?.amount?.message} {...register(`prizeBreakup.${i}.amount` as const, numOpts)} />
+                <Button variant="ghost" className="mt-6" aria-label={`Remove prize row ${i + 1}`} disabled={fields.length === 1} onClick={() => remove(i)}>
+                  <Trash2 className="size-4 text-danger" aria-hidden />
+                </Button>
+              </div>
+            ))}
+            <p className={`text-sm ${total > (pool || 0) ? "text-danger" : "text-muted"}`}>
+              Total: {formatINR(total)} of {formatINR(pool || 0)} prize pool
             </p>
-          )}
-        </CardBody>
-      </Card>
+            {(errors.prizeBreakup?.root?.message || errors.prizeBreakup?.message) && (
+              <p role="alert" className="text-xs text-danger">
+                {errors.prizeBreakup?.root?.message ?? errors.prizeBreakup?.message}
+              </p>
+            )}
+          </CardBody>
+        </Card>
+      )}
 
       <Card>
         <CardHeader title="Rules" />
@@ -224,7 +296,7 @@ export function TournamentForm({ tournament }: { tournament?: Tournament }) {
         name={title}
         savedSlug={tournament?.slug}
         fallbackDescription={defaultTournamentDescription(
-          { title: title || "This tournament", startTime: startTime && !Number.isNaN(Date.parse(`${startTime}:00+05:30`)) ? fromISTInput(startTime) : undefined, entryFee: Number(entryFee) || 0, prizePool: Number(pool) || 0, teamSize: Number(teamSize) || 1, map: map || "-" },
+          { title: title || "This tournament", startTime: startTime && !Number.isNaN(Date.parse(`${startTime}:00+05:30`)) ? fromISTInput(startTime) : undefined, entryFee: Number(entryFee) || 0, prizePool: Number(pool) || 0, survivalBased, killBased, perKillPrize: Number(perKillPrize) || 0, teamSize: Number(teamSize) || 1, map: map || "-" },
           selectedGame?.name,
         )}
         contentText={`${title} ${map} ${rules} ${selectedGame?.name ?? ""}`}

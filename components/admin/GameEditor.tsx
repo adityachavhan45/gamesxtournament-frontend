@@ -15,6 +15,8 @@ import { useToast } from "@/components/ui/Toast";
 import { AdminPageHeader } from "./AdminShell";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { GameForm, GameFormSkeleton } from "./GameForm";
+import { useSlugUrl } from "@/hooks/useSlugUrl";
+import { adminGamePath } from "@/lib/paths";
 
 function BackLink() {
   return (
@@ -103,6 +105,7 @@ export function EditGame({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
   const { data, initialLoading } = useApi(() => adminApi.getGame(id), `edit-game:${id}`);
+  useSlugUrl(data ? adminGamePath(data) : undefined);
 
   if (initialLoading) return <GameFormSkeleton />;
   if (!data)

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { use } from "react";
-import { ChevronLeft, Crown, Medal, Trophy } from "lucide-react";
+import { ChevronLeft, Crosshair, Crown, Medal, Trophy } from "lucide-react";
 import { useLiveTournament } from "@/hooks/useLiveTournament";
 import { cn, formatINR, formatIST } from "@/lib/format";
 import type { Result, Tournament } from "@/lib/types";
@@ -13,6 +13,7 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/Table";
 import { LinkButton } from "@/components/ui/Button";
 import { GameBadge, StatusBadge, TeamSizeBadge } from "./GameBadge";
 import { tournamentPath } from "@/lib/paths";
+import { killPrizeNote } from "@/lib/prizes";
 
 const podium: Record<number, { row: string; text: string; label: string }> = {
   1: { row: "bg-gold/10", text: "text-gold", label: "1st place" },
@@ -32,7 +33,19 @@ function RankCell({ rank }: { rank: number }) {
   );
 }
 
-function ResultsTable({ results }: { results: Result[] }) {
+function PrizeCell({ result: r }: { result: Result }) {
+  if (!r.prize) return "-";
+  const note = killPrizeNote(r);
+  return (
+    <>
+      <span className="font-semibold text-gold">{formatINR(r.prize)}</span>
+      {note && <span className="block text-xs text-muted tabular-nums">{note}</span>}
+    </>
+  );
+}
+
+/** Kill-based only tournaments have no placement points, so those columns are left out. */
+function ResultsTable({ results, showPoints }: { results: Result[]; showPoints: boolean }) {
   return (
     <>
       <div className="hidden md:block">
@@ -40,10 +53,10 @@ function ResultsTable({ results }: { results: Result[] }) {
           <THead>
             <tr>
               <TH>Rank</TH>
-              <TH>Team</TH>
+              <TH>Player</TH>
               <TH className="text-right">Kills</TH>
-              <TH className="text-right">Placement pts</TH>
-              <TH className="text-right">Total</TH>
+              {showPoints && <TH className="text-right">Placement pts</TH>}
+              {showPoints && <TH className="text-right">Total</TH>}
               <TH className="text-right">Prize</TH>
             </tr>
           </THead>
@@ -53,11 +66,13 @@ function ResultsTable({ results }: { results: Result[] }) {
                 <TD>
                   <RankCell rank={r.rank} />
                 </TD>
-                <TD className="font-semibold">{r.teamName}</TD>
-                <TD className="text-right tabular-nums">{r.kills}</TD>
-                <TD className="text-right tabular-nums">{r.placementPoints}</TD>
-                <TD className="text-right font-display text-lg font-semibold tracking-tight tabular-nums">{r.totalPoints}</TD>
-                <TD className="text-right">{r.prize ? <span className="font-semibold text-gold">{formatINR(r.prize)}</span> : "-"}</TD>
+                <TD className="font-semibold">{r.playerName ?? r.teamName}</TD>
+                <TD className={cn("text-right tabular-nums", !showPoints && "font-display text-lg font-semibold tracking-tight")}>{r.kills}</TD>
+                {showPoints && <TD className="text-right tabular-nums">{r.placementPoints}</TD>}
+                {showPoints && <TD className="text-right font-display text-lg font-semibold tracking-tight tabular-nums">{r.totalPoints}</TD>}
+                <TD className="text-right">
+                  <PrizeCell result={r} />
+                </TD>
               </TR>
             ))}
           </TBody>
@@ -69,23 +84,28 @@ function ResultsTable({ results }: { results: Result[] }) {
             <div className="flex items-center justify-between gap-2">
               <RankCell rank={r.rank} />
               <span className="font-display text-xl font-semibold tracking-tight tabular-nums">
-                {r.totalPoints} <span className="text-xs font-normal text-muted">pts</span>
+                {showPoints ? r.totalPoints : r.kills} <span className="text-xs font-normal text-muted">{showPoints ? "pts" : r.kills === 1 ? "kill" : "kills"}</span>
               </span>
             </div>
-            <p className="mt-1 font-semibold">{r.teamName}</p>
-            <dl className="mt-2 flex gap-4 text-xs text-muted">
-              <div>
-                <dt className="inline">Kills: </dt>
-                <dd className="inline text-fg">{r.kills}</dd>
-              </div>
-              <div>
-                <dt className="inline">Placement: </dt>
-                <dd className="inline text-fg">{r.placementPoints}</dd>
-              </div>
+            <p className="mt-1 font-semibold">{r.playerName ?? r.teamName}</p>
+            <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+              {showPoints && (
+                <>
+                  <div>
+                    <dt className="inline">Kills: </dt>
+                    <dd className="inline text-fg">{r.kills}</dd>
+                  </div>
+                  <div>
+                    <dt className="inline">Placement: </dt>
+                    <dd className="inline text-fg">{r.placementPoints}</dd>
+                  </div>
+                </>
+              )}
               {r.prize > 0 && (
                 <div>
                   <dt className="inline">Prize: </dt>
                   <dd className="inline text-gold">{formatINR(r.prize)}</dd>
+                  {killPrizeNote(r) && <dd className="inline"> ({killPrizeNote(r)})</dd>}
                 </div>
               )}
             </dl>
@@ -135,8 +155,17 @@ export function Leaderboard({ params, initial }: { params: Promise<{ id: string 
         <Trophy className="size-8 text-gold" aria-hidden /> {t.title}
       </h1>
       <p className="mt-1 text-sm text-muted">
-        {t.map} · {formatIST(t.startTime)} · Ranked by placement points
+        {t.map} · {formatIST(t.startTime)} · {t.survivalBased ? "Ranked by placement points" : "Ranked by kills"}
       </p>
+      {t.killBased && (
+        <p className="mt-2 flex items-center gap-1.5 text-sm">
+          <Crosshair className="size-4 text-primary" aria-hidden />
+          <span>
+            <span className="font-semibold text-gold">{formatINR(t.perKillPrize)} per kill</span>
+            <span className="text-muted">{t.survivalBased ? " for teams without a rank prize" : " for everyone"}</span>
+          </span>
+        </p>
+      )}
       {isLive && (
         <p className="mt-3 flex items-center gap-2 text-sm text-muted" aria-live="polite">
           <LiveBadge /> Updating live{lastUpdated ? ` · last update ${new Date(lastUpdated).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })} IST` : ""}
@@ -146,7 +175,7 @@ export function Leaderboard({ params, initial }: { params: Promise<{ id: string 
         {loading ? (
           <Skeleton className="h-64 w-full" />
         ) : results.length ? (
-          <ResultsTable results={results} />
+          <ResultsTable results={results} showPoints={t.survivalBased} />
         ) : (
           <EmptyState icon={<Trophy className="size-6" />} title="Results not published yet" description={t.status === "upcoming" ? "The match hasn't started." : "Results are usually published within an hour of the match ending."} />
         )}

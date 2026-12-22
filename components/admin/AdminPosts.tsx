@@ -9,7 +9,7 @@ import { useNow } from "@/hooks/useNow";
 import { useResetOnHide } from "@/hooks/useResetOnHide";
 import { formatDateIST } from "@/lib/format";
 import { postImage } from "@/lib/images";
-import { postPath } from "@/lib/paths";
+import { adminPostPath, postPath } from "@/lib/paths";
 import type { Post, PostType } from "@/lib/types";
 import { Badge } from "@/components/ui/Badge";
 import { Button, LinkButton } from "@/components/ui/Button";
@@ -109,7 +109,7 @@ export function AdminPosts({ type }: { type: PostType }) {
                   <div className="flex items-center gap-3">
                     <Photo image={postImage(p)} sizes="64px" decorative className="aspect-video w-16 shrink-0 rounded-md" />
                     <div className="min-w-0">
-                      <Link href={`${meta.adminPath}/${p.id}`} className="line-clamp-2 font-medium hover:text-primary">
+                      <Link href={adminPostPath(p)} className="line-clamp-2 font-medium hover:text-primary">
                         {p.title}
                       </Link>
                       <p className="truncate text-xs text-muted">{postPath(p)}</p>
@@ -131,7 +131,7 @@ export function AdminPosts({ type }: { type: PostType }) {
                         <ExternalLink className="size-4" aria-hidden />
                       </LinkButton>
                     )}
-                    <LinkButton href={`${meta.adminPath}/${p.id}`} variant="ghost" size="sm" aria-label={`Edit ${p.title}`}>
+                    <LinkButton href={adminPostPath(p)} variant="ghost" size="sm" aria-label={`Edit ${p.title}`}>
                       <Pencil className="size-4" aria-hidden />
                     </LinkButton>
                     <Button variant="ghost" size="sm" aria-label={`Delete ${p.title}`} onClick={() => setDeleting(p)}>

@@ -12,12 +12,14 @@ import { TONE_BAR } from "./gameTone";
 import { Photo } from "@/components/ui/Photo";
 import { tournamentImage } from "@/lib/images";
 import { tournamentPath } from "@/lib/paths";
+import { prizeHeadline } from "@/lib/prizes";
 
 /** `eager`: the card is in the first row of a page (above the fold); `priority`: it holds the page's main image. */
 export function TournamentCard({ tournament: t, className, eager, priority }: { tournament: Tournament; className?: string; eager?: boolean; priority?: boolean }) {
   const full = t.filledSlots >= t.slots;
   const { name, tone, game } = useGameLabel(t.game);
   const left = Math.max(0, t.slots - t.filledSlots);
+  const prize = prizeHeadline(t);
 
   return (
     <article className={cn("group relative flex flex-col overflow-hidden rounded-xl border border-border bg-surface transition-colors hover:border-muted/40", className)}>
@@ -68,8 +70,9 @@ export function TournamentCard({ tournament: t, className, eager, priority }: { 
             <dd className={cn("mt-0.5 text-sm font-semibold tabular-nums", t.entryFee === 0 && "text-success")}>{t.entryFee === 0 ? "Free" : formatINR(t.entryFee)}</dd>
           </div>
           <div className="px-2 py-2.5">
-            <dt className="text-[11px] text-muted">Prize pool</dt>
-            <dd className="mt-0.5 text-sm font-semibold tabular-nums">{formatINR(t.prizePool)}</dd>
+            <dt className="text-[11px] text-muted">{prize.label}</dt>
+            <dd className="mt-0.5 text-sm font-semibold tabular-nums">{prize.value}</dd>
+            {prize.extra && <dd className="text-[11px] font-medium tabular-nums text-primary">{prize.extra}</dd>}
           </div>
           <div className="px-2 py-2.5">
             <dt className="text-[11px] text-muted">Slots</dt>

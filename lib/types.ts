@@ -39,7 +39,7 @@ export interface Game {
   updatedAt?: string;
 }
 export type TournamentStatus = "upcoming" | "live" | "completed" | "cancelled";
-export type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
+export type PaymentStatus = "pending" | "paid" | "failed" | "refunded" | "removed";
 
 /** Saved in-game IDs keyed by Game.id. */
 export type GameIds = Record<string, string>;
@@ -76,6 +76,12 @@ export interface Tournament {
   entryFee: number;
   prizePool: number;
   prizeBreakup: PrizeBreakupRow[];
+  /** Prizes by placement (prizePool + prizeBreakup). At least one of survivalBased / killBased is on. */
+  survivalBased: boolean;
+  /** Prizes by kills: every team without a survival prize gets kills × perKillPrize, on top of the pool. */
+  killBased: boolean;
+  /** Rupees per kill; 0 when killBased is off. */
+  perKillPrize: number;
   slots: number;
   filledSlots: number;
   startTime: string;
@@ -101,6 +107,9 @@ export interface Registration {
   teamName: string;
   players: RegistrationPlayer[];
   paymentStatus: PaymentStatus;
+  /** Set when an admin removed this team (paymentStatus tells whether the fee was refunded). */
+  removedAt?: string;
+  removeReason?: string;
   createdAt: string;
 }
 
@@ -108,10 +117,15 @@ export interface Result {
   tournamentId: string;
   rank: number;
   teamName: string;
+  /** Account name of the player who registered the team; shown on the leaderboard. */
+  playerName?: string;
   kills: number;
   placementPoints: number;
   totalPoints: number;
+  /** Full amount the team gets. */
   prize: number;
+  /** Part of `prize` that came from kills. */
+  killPrize: number;
 }
 
 export type PostType = "blog" | "news";

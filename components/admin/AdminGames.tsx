@@ -18,6 +18,7 @@ import { useToast } from "@/components/ui/Toast";
 import { AdminPageHeader } from "./AdminShell";
 import { PublishSwitch } from "./AdminPosts";
 import { DeleteGameButton } from "./GameEditor";
+import { adminGamePath } from "@/lib/paths";
 
 export function AdminGames() {
   const toast = useToast();
@@ -90,7 +91,7 @@ export function AdminGames() {
                 </TD>
                 <TD className="text-right">
                   <div className="flex justify-end gap-1">
-                    <LinkButton variant="ghost" size="sm" href={`/admin/games/${g.id}`} aria-label={`Edit ${g.name}`}>
+                    <LinkButton variant="ghost" size="sm" href={adminGamePath(g)} aria-label={`Edit ${g.name}`}>
                       <Pencil className="size-4" aria-hidden />
                     </LinkButton>
                     <DeleteGameButton game={g} size="sm" iconOnly onDeleted={() => setData((list) => (list ?? []).filter((x) => x.id !== g.id))} />

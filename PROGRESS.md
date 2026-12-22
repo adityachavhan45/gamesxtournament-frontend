@@ -69,3 +69,18 @@ Steps:
 - lint, tsc, build, backend node --check: pass. All public pages 200, one title/canonical/H1 each, valid JSON-LD; sitemaps valid XML, all URLs 200 + indexable.
 - Game/tournament/leaderboard pages now render server-fetched data first (`initial` prop), so the first HTML has the H1 and content.
 - TournamentDetail skips /my-registration when logged out (was a 401 on every visit).
+
+## Remove player from tournament (2026-12-22)
+- Admin > Tournaments > Manage > Registrations: Remove button (upcoming/live only) with optional reason; the entry fee is always refunded, and removed teams are hidden from the admin lists. Backend: POST /api/admin/tournaments/:id/registrations/:regId/remove.
+- Registration row is kept (status refunded/removed + removed_at, remove_reason, removed_by), slot is freed, and the player can join again while registrations are open (the new entry replaces the removed one). Player sees the notice on their dashboard and the tournament page.
+
+## Results entry + leaderboard names (2026-12-22)
+- Results entry (admin) shows each player's account name, team name, and every member's in-game name + game ID.
+- Public leaderboard shows only the registering player's account name (`Result.playerName`, falls back to teamName). No IGN or game ID in the public results API.
+
+## Slugs in admin URLs (2026-12-22)
+- /admin/tournaments|games|blog|news/<slug> (helpers in lib/paths.ts: adminTournamentPath, adminGamePath, adminPostPath). Old id URLs still open and switch to the slug (hooks/useSlugUrl.ts). Admin GET routes accept slug or id.
+- "new" and all-number slugs can't be used (they clash with /new and ids).
+
+## Wallet history wording (2026-12-23)
+- Players see "Money added / Money deducted: <reason>" instead of "Added / Deducted by admin" (backend services/wallet.js, applied on read, so old entries change too). Admin > Users > Funds keeps the original wording.

@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton, SkeletonList } from "@/components/ui/Skeleton";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/Table";
 import { AdminPageHeader } from "./AdminShell";
+import { adminTournamentPath } from "@/lib/paths";
 
 export function AdminDashboard() {
   const stats = useApi(() => adminApi.stats(), "stats");
@@ -77,7 +78,7 @@ export function AdminDashboard() {
                     <TD className="font-medium">{r.teamName}</TD>
                     <TD>{r.userName}</TD>
                     <TD>
-                      <Link href={`/admin/tournaments/${r.tournamentId}`} className="hover:text-primary">
+                      <Link href={adminTournamentPath({ id: r.tournamentId, slug: r.tournamentSlug })} className="hover:text-primary">
                         {r.tournamentTitle}
                       </Link>
                     </TD>

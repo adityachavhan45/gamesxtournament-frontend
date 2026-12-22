@@ -5,9 +5,10 @@ import { use, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { ExternalLink, KeyRound, Pencil, Trophy, Users, Wallet } from "lucide-react";
+import { ExternalLink, KeyRound, Pencil, Trophy, UserMinus, Users, Wallet } from "lucide-react";
 import { adminApi, tournamentsApi, type AdminRegistrationRow, type PrizePayoutReport } from "@/lib/api";
 import { useApi } from "@/hooks/useApi";
+import { useResetOnHide } from "@/hooks/useResetOnHide";
 import { formatINR, formatIST, teamSizeLabel } from "@/lib/format";
 import type { Result, Tournament } from "@/lib/types";
 import { Badge } from "@/components/ui/Badge";
@@ -20,7 +21,10 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/Table";
 import { useToast } from "@/components/ui/Toast";
 import { StatusBadge, useGameLabel } from "@/components/tournament/GameBadge";
 import { AdminPageHeader } from "./AdminShell";
-import { leaderboardPath, tournamentPath } from "@/lib/paths";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { adminTournamentPath, leaderboardPath, tournamentPath } from "@/lib/paths";
+import { killPrizeFor, prizeHeadline, prizeTypeLabel } from "@/lib/prizes";
+import { useSlugUrl } from "@/hooks/useSlugUrl";
 
 /* ---------- Publish room ---------- */
 
@@ -88,8 +92,11 @@ const resultsSchema = z
   });
 type ResultsValues = z.infer<typeof resultsSchema>;
 
-function initialRows(regs: AdminRegistrationRow[], results: Result[]): ResultsValues["rows"] {
-  if (results.length) return results.map((r) => ({ teamName: r.teamName, rank: r.rank, kills: r.kills, placementPoints: r.placementPoints, prize: r.prize }));
+/** `prize` in the form is the survival prize; the kill prize is worked out from the kills. */
+function initialRows(regs: AdminRegistrationRow[], results: Result[], survivalBased: boolean): ResultsValues["rows"] {
+  // Kill based only: ranks come from kills on the server and can be shared, so the hidden rank is just the row number.
+  if (results.length)
+    return results.map((r, i) => ({ teamName: r.teamName, rank: survivalBased ? r.rank : i + 1, kills: r.kills, placementPoints: r.placementPoints, prize: survivalBased ? r.prize - r.killPrize : 0 }));
   return regs
     .filter((r) => r.paymentStatus === "paid")
     .map((r, i) => ({ teamName: r.teamName, rank: i + 1, kills: 0, placementPoints: 0, prize: 0 }));
@@ -102,7 +109,7 @@ function ResultsEntry({ tournament, regs, results, onSaved }: { tournament: Tour
     control,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<ResultsValues>({ resolver: zodResolver(resultsSchema), defaultValues: { rows: initialRows(regs, results) } });
+  } = useForm<ResultsValues>({ resolver: zodResolver(resultsSchema), defaultValues: { rows: initialRows(regs, results, tournament.survivalBased) } });
   const rows = useWatch({ control, name: "rows" });
 
   if (!rows?.length) return <EmptyState icon={<Users className="size-6" />} title="No paid registrations" description="Results can be entered once teams have registered." />;
@@ -118,48 +125,100 @@ function ResultsEntry({ tournament, regs, results, onSaved }: { tournament: Tour
   }
 
   const n = { valueAsNumber: true } as const;
+  const { survivalBased, killBased, perKillPrize } = tournament;
+  const survivalTotal = rows.reduce((s, r) => s + (Number(r.prize) || 0), 0);
+  const killTotal = rows.reduce((s, r) => s + killPrizeFor(tournament, r.kills, r.prize), 0);
+  const regByTeam = new Map(regs.map((r) => [r.teamName, r]));
+  const labels = ["Player", "In-game name / Game ID", ...(survivalBased ? ["Rank"] : []), "Kills", ...(survivalBased ? ["Placement", "Total", killBased ? "Survival (₹)" : "Prize (₹)"] : []), ...(killBased ? ["Kill prize"] : [])];
   return (
     <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-3">
-      <p className="text-xs text-muted">Teams are ranked by placement points; total = placement points. Kills are recorded for the leaderboard only and don&apos;t change points or prizes.</p>
-      <Table caption="Results entry" labels={["Team", "Rank", "Kills", "Placement", "Total", "Prize (₹)"]}>
+      <p className="text-xs text-muted">
+        {!survivalBased
+          ? `Enter kills only. Each team gets ${formatINR(perKillPrize)} per kill, and ranks are set by kills when you save.`
+          : killBased
+            ? `Enter the survival prize for the winners only. Every team with a survival prize of 0 gets ${formatINR(perKillPrize)} per kill automatically. Kills don't change points.`
+            : "Teams are ranked by placement points; total = placement points. Kills are recorded for the leaderboard only and don't change points or prizes."}
+      </p>
+      <Table caption="Results entry" labels={labels}>
         <THead>
           <tr>
-            <TH>Team</TH>
-            <TH className="w-24">Rank</TH>
+            <TH>Player</TH>
+            <TH>In-game name / Game ID</TH>
+            {survivalBased && <TH className="w-24">Rank</TH>}
             <TH className="w-24">Kills</TH>
-            <TH className="w-28">Placement</TH>
-            <TH className="w-20 text-right">Total</TH>
-            <TH className="w-32">Prize (₹)</TH>
+            {survivalBased && (
+              <>
+                <TH className={killBased ? "w-24" : "w-28"}>Placement</TH>
+                <TH className="w-20 text-right">Total</TH>
+                <TH className="w-32">{killBased ? "Survival (₹)" : "Prize (₹)"}</TH>
+              </>
+            )}
+            {killBased && <TH className="w-20 text-right">Kill prize</TH>}
           </tr>
         </THead>
         <TBody>
           {rows.map((r: ResultsValues["rows"][number], i: number) => {
             const total = Number(r.placementPoints) || 0;
             const e = errors.rows?.[i];
+            const reg = regByTeam.get(r.teamName);
             return (
               <TR key={r.teamName}>
-                <TD className="font-medium">{r.teamName}</TD>
-                <TD>
-                  <Input aria-label={`Rank for ${r.teamName}`} type="number" min={1} className="h-9" containerClassName="w-32 md:w-auto" error={e?.rank?.message} {...register(`rows.${i}.rank` as const, n)} />
+                <TD className="font-medium">
+                  <div>
+                    {reg?.userName ?? r.teamName}
+                    {reg && <div className="text-xs font-normal text-muted">Team: {r.teamName}</div>}
+                  </div>
                 </TD>
+                <TD>
+                  <div className="space-y-1">
+                    {reg
+                      ? reg.players.map((p) => (
+                          <div key={p.uid}>
+                            {p.ign} <span className="select-all font-mono text-xs text-muted">{p.uid}</span>
+                          </div>
+                        ))
+                      : "-"}
+                  </div>
+                </TD>
+                {survivalBased && (
+                  <TD>
+                    <Input aria-label={`Rank for ${r.teamName}`} type="number" min={1} className="h-9" containerClassName="w-32 md:w-auto" error={e?.rank?.message} {...register(`rows.${i}.rank` as const, n)} />
+                  </TD>
+                )}
                 <TD>
                   <Input aria-label={`Kills for ${r.teamName}`} type="number" min={0} className="h-9" containerClassName="w-32 md:w-auto" error={e?.kills?.message} {...register(`rows.${i}.kills` as const, n)} />
                 </TD>
-                <TD>
-                  <Input aria-label={`Placement points for ${r.teamName}`} type="number" min={0} className="h-9" containerClassName="w-32 md:w-auto" error={e?.placementPoints?.message} {...register(`rows.${i}.placementPoints` as const, n)} />
-                </TD>
-                <TD className="text-right font-display text-lg font-semibold tabular-nums" aria-live="polite">
-                  {total}
-                </TD>
-                <TD>
-                  <Input aria-label={`Prize for ${r.teamName}`} type="number" min={0} className="h-9" containerClassName="w-32 md:w-auto" error={e?.prize?.message} {...register(`rows.${i}.prize` as const, n)} />
-                </TD>
+                {survivalBased && (
+                  <TD>
+                    <Input aria-label={`Placement points for ${r.teamName}`} type="number" min={0} className="h-9" containerClassName="w-32 md:w-auto" error={e?.placementPoints?.message} {...register(`rows.${i}.placementPoints` as const, n)} />
+                  </TD>
+                )}
+                {survivalBased && (
+                  <TD className="text-right font-display text-lg font-semibold tabular-nums" aria-live="polite">
+                    {total}
+                  </TD>
+                )}
+                {survivalBased && (
+                  <TD>
+                    <Input aria-label={`Prize for ${r.teamName}`} type="number" min={0} className="h-9" containerClassName="w-32 md:w-auto" error={e?.prize?.message} {...register(`rows.${i}.prize` as const, n)} />
+                  </TD>
+                )}
+                {killBased && (
+                  <TD className="text-right font-semibold tabular-nums text-gold" aria-live="polite">
+                    {formatINR(killPrizeFor(tournament, r.kills, r.prize))}
+                  </TD>
+                )}
               </TR>
             );
           })}
         </TBody>
       </Table>
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {killBased && (
+          <p className="text-sm text-muted">
+            {survivalBased && <>Survival {formatINR(survivalTotal)} + </>}Kills {formatINR(killTotal)} = <span className="font-semibold text-fg">{formatINR(survivalTotal + killTotal)}</span>
+          </p>
+        )}
         <Button type="submit" loading={isSubmitting} disabled={tournament.status === "cancelled"}>
           Save results
         </Button>
@@ -221,6 +280,42 @@ function PayPrizes({ tournament, results }: { tournament: Tournament; results: R
   );
 }
 
+/* ---------- Remove a player ---------- */
+
+function RemovePlayerDialog({ tournament, reg, onClose, onRemoved }: { tournament: Tournament; reg: AdminRegistrationRow; onClose: () => void; onRemoved: () => void }) {
+  const toast = useToast();
+  const fee = reg.entryFee ?? 0;
+  const [reason, setReason] = useState("");
+
+  async function remove() {
+    try {
+      const { refunded } = await adminApi.removeRegistration(tournament.id, reg.id, { reason: reason.trim() });
+      toast.success("Player removed", refunded ? `${formatINR(refunded)} refunded to ${reg.userName}'s wallet.` : `${reg.teamName} is out and the slot is free.`);
+    } catch (e) {
+      toast.error("Couldn't remove player", e instanceof Error ? e.message : undefined);
+    }
+    onRemoved();
+  }
+
+  return (
+    <ConfirmDialog
+      open
+      title="Remove player?"
+      confirmLabel="Remove"
+      onClose={onClose}
+      onConfirm={remove}
+      description={
+        <div className="space-y-4">
+          <p>
+            <span className="font-semibold text-fg">{reg.teamName}</span> ({reg.userName}) will be removed from this tournament and the slot will open up. {fee > 0 && <>The entry fee of <span className="font-semibold text-fg">{formatINR(fee)}</span> goes back to their wallet. </>}They can join again while registrations are open.
+          </p>
+          <Input label="Reason (optional)" hint="The player will see this." maxLength={200} autoComplete="off" value={reason} onChange={(e) => setReason(e.target.value)} />
+        </div>
+      }
+    />
+  );
+}
+
 /* ---------- Page ---------- */
 
 export function ManageTournament({ params }: { params: Promise<{ id: string }> }) {
@@ -228,11 +323,17 @@ export function ManageTournament({ params }: { params: Promise<{ id: string }> }
   const t = useApi(() => adminApi.getTournament(id), `t:${id}`);
   const regs = useApi(() => adminApi.tournamentRegistrations(id), `regs:${id}`);
   const results = useApi(() => tournamentsApi.getResults(id), `res:${id}`);
+  useSlugUrl(t.data ? adminTournamentPath(t.data) : undefined);
+  const [removing, setRemoving] = useState<AdminRegistrationRow | null>(null);
+  useResetOnHide(() => setRemoving(null));
   const { fullName: gameName } = useGameLabel(t.data?.game ?? "");
 
   if (t.initialLoading) return <ManageTournamentSkeleton />;
   if (!t.data) return <EmptyState title="Tournament not found" action={<LinkButton href="/admin/tournaments">Back to tournaments</LinkButton>} />;
   const tournament = t.data;
+  const prize = prizeHeadline(tournament);
+  const activeCount = regs.data?.length;
+  const canRemove = tournament.status === "upcoming" || tournament.status === "live";
 
   return (
     <>
@@ -244,7 +345,7 @@ export function ManageTournament({ params }: { params: Promise<{ id: string }> }
             <LinkButton href={tournamentPath(tournament)} variant="ghost" size="sm" target="_blank">
               <ExternalLink className="size-4" aria-hidden /> View
             </LinkButton>
-            <LinkButton href={`/admin/tournaments/${tournament.id}/edit`} variant="outline" size="sm">
+            <LinkButton href={`${adminTournamentPath(tournament)}/edit`} variant="outline" size="sm">
               <Pencil className="size-4" aria-hidden /> Edit
             </LinkButton>
           </div>
@@ -253,7 +354,7 @@ export function ManageTournament({ params }: { params: Promise<{ id: string }> }
       <div className="mb-6 flex flex-wrap items-center gap-3 text-sm">
         <StatusBadge status={tournament.status} />
         <span className="text-muted">
-          {tournament.filledSlots}/{tournament.slots} slots · Entry {tournament.entryFee ? formatINR(tournament.entryFee) : "Free"} · Pool {formatINR(tournament.prizePool)}
+          {tournament.filledSlots}/{tournament.slots} slots · Entry {tournament.entryFee ? formatINR(tournament.entryFee) : "Free"} · {prize.label} {prize.value} {prize.extra} · {prizeTypeLabel(tournament)}
         </span>
       </div>
 
@@ -266,14 +367,14 @@ export function ManageTournament({ params }: { params: Promise<{ id: string }> }
         </Card>
 
         <Card>
-          <CardHeader title={<span className="flex items-center gap-2"><Users className="size-5 text-accent" aria-hidden /> Registrations ({regs.data?.length ?? "…"})</span>} />
+          <CardHeader title={<span className="flex items-center gap-2"><Users className="size-5 text-accent" aria-hidden /> Registrations ({activeCount ?? "…"})</span>} />
           <CardBody>
             {regs.initialLoading ? (
               <SkeletonList count={4} className="space-y-2" itemClassName="h-10" />
             ) : !regs.data?.length ? (
               <EmptyState title="No registrations yet" />
             ) : (
-              <Table caption="Registrations" labels={["Team", "Players (IGN / UID)", "User", "Payment", "Registered"]}>
+              <Table caption="Registrations" labels={["Team", "Players (IGN / UID)", "User", "Payment", "Registered", ...(canRemove ? ["Action"] : [])]}>
                 <THead>
                   <tr>
                     <TH>Team</TH>
@@ -281,6 +382,7 @@ export function ManageTournament({ params }: { params: Promise<{ id: string }> }
                     <TH>User</TH>
                     <TH>Payment</TH>
                     <TH>Registered</TH>
+                    {canRemove && <TH>Action</TH>}
                   </tr>
                 </THead>
                 <TBody>
@@ -302,6 +404,13 @@ export function ManageTournament({ params }: { params: Promise<{ id: string }> }
                         <Badge tone={r.paymentStatus === "paid" ? "success" : r.paymentStatus === "pending" ? "warning" : "neutral"}>{r.paymentStatus}</Badge>
                       </TD>
                       <TD className="text-muted">{formatIST(r.createdAt)}</TD>
+                      {canRemove && (
+                        <TD>
+                          <Button variant="danger" size="sm" icon={<UserMinus className="size-4" />} aria-label={`Remove ${r.teamName}`} onClick={() => setRemoving(r)}>
+                            Remove
+                          </Button>
+                        </TD>
+                      )}
                     </TR>
                   ))}
                 </TBody>
@@ -320,7 +429,7 @@ export function ManageTournament({ params }: { params: Promise<{ id: string }> }
               <SkeletonList count={4} className="space-y-2" itemClassName="h-12" />
             ) : (
               <ResultsEntry
-                key={`${results.data?.length}:${regs.data?.length}`}
+                key={`${results.data?.length}:${activeCount}`}
                 tournament={tournament}
                 regs={regs.data ?? []}
                 results={results.data ?? []}
@@ -334,6 +443,19 @@ export function ManageTournament({ params }: { params: Promise<{ id: string }> }
           </CardBody>
         </Card>
       </div>
+      {removing && (
+        <RemovePlayerDialog
+          key={removing.id}
+          tournament={tournament}
+          reg={removing}
+          onClose={() => setRemoving(null)}
+          onRemoved={() => {
+            t.refetch();
+            regs.refetch();
+            results.refetch();
+          }}
+        />
+      )}
     </>
   );
 }
