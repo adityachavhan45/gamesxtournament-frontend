@@ -1,36 +1,30 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# GamesX Tournaments
 
-## Getting Started
+Multi-game esports tournaments (BGMI, Free Fire MAX, Valorant, COD Mobile, Clash Royale, eFootball…; admins add games at /admin/games) — Next.js 16 (App Router, cacheComponents) + TypeScript + Tailwind v4.
 
-First, run the development server:
+## Setup
 
 ```bash
+npm install lucide-react react-hook-form zod @hookform/resolvers date-fns
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Demo accounts (mock auth, any 6+ char password)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Role        | Email               |
+| ----------- | ------------------- |
+| Player      | player@gamesx.test  |
+| Admin       | admin@gamesx.test   |
+| Super admin | super@gamesx.test   |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+In development a floating role switcher (bug icon, bottom-left) lets you jump between roles.
 
-## Learn More
+## Architecture
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `lib/api/*` — service layer (in-memory mock data, 300 ms delay). Pages/components only import from here.
+- `lib/mock/*` — seed data (times relative to first load).
+- `lib/auth.ts` — fake auth context (session in localStorage).
+- `hooks/useLiveTournament.ts` — simulated realtime (polling); swap the transport for Socket.io, keep the return shape.
+- `components/tournament/PaymentStep.tsx` — mock payment; replace with Razorpay checkout using the same props.
+- Set `NEXT_PUBLIC_SITE_URL` for canonical URLs, sitemap and share links.
+- Legal pages contain `[EDIT: …]` placeholders for company name, address, GST, email and grievance officer.

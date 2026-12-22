@@ -1,0 +1,23 @@
+"use client";
+
+import { use } from "react";
+import { adminApi } from "@/lib/api";
+import { useApi } from "@/hooks/useApi";
+import { LinkButton } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { AdminPageHeader } from "./AdminShell";
+import { ManageTournamentSkeleton } from "./ManageTournament";
+import { TournamentForm } from "./TournamentForm";
+
+export function EditTournament({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const { data, initialLoading } = useApi(() => adminApi.getTournament(id), `edit:${id}`);
+  if (initialLoading) return <ManageTournamentSkeleton />;
+  if (!data) return <EmptyState title="Tournament not found" action={<LinkButton href="/admin/tournaments">Back</LinkButton>} />;
+  return (
+    <>
+      <AdminPageHeader title="Edit tournament" description={data.title} />
+      <TournamentForm tournament={data} />
+    </>
+  );
+}
