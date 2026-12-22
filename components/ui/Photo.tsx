@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import Image from "next/image";
 import type { SiteImage } from "@/lib/images";
 import { cn } from "@/lib/format";
@@ -31,16 +34,22 @@ function needsUnoptimized(src: string) {
   }
 }
 
-/** Cover-fit photo filling its (positioned) wrapper. */
+/** Cover-fit photo filling its (positioned) wrapper. If it fails to load, its `fallback` is shown instead. */
 export function Photo({ image, sizes, className, imgClassName, eager, priority = eager, decorative }: PhotoProps) {
+  const [failed, setFailed] = useState<string[]>([]);
+  let shown = image;
+  while (shown.fallback && failed.includes(shown.src)) shown = shown.fallback;
+
   return (
     <div className={cn("relative overflow-hidden bg-surface-2", className)}>
       <Image
-        src={image.src}
-        alt={decorative ? "" : image.alt}
+        key={shown.src}
+        src={shown.src}
+        alt={decorative ? "" : shown.alt}
         fill
         sizes={sizes}
-        unoptimized={needsUnoptimized(image.src)}
+        unoptimized={needsUnoptimized(shown.src)}
+        onError={() => setFailed((f) => (f.includes(shown.src) ? f : [...f, shown.src]))}
         loading={eager ? "eager" : "lazy"}
         fetchPriority={eager && priority ? "high" : undefined}
         className={cn("object-cover", imgClassName)}

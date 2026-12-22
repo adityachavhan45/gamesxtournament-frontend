@@ -7,6 +7,8 @@ import type { Game, GamePlatform, Post, PostType, Tone } from "./types";
 export interface SiteImage {
   src: string;
   alt: string;
+  /** Shown instead if `src` fails to load (e.g. the file was deleted from Cloudinary). */
+  fallback?: SiteImage;
 }
 
 // Pre-sized at the CDN so the Next image optimizer never fetches multi-MB originals.
@@ -39,14 +41,14 @@ export const PLATFORM_IMAGE: Record<GamePlatform, SiteImage> = {
 
 /** A game's own cover image if an admin set one, otherwise the photo for its platform. */
 export function gameImage(game?: Pick<Game, "name" | "platform" | "image"> | null): SiteImage {
-  if (game?.image) return { src: game.image, alt: game.name };
-  return PLATFORM_IMAGE[game?.platform ?? "mobile"];
+  const platform = PLATFORM_IMAGE[game?.platform ?? "mobile"];
+  return game?.image ? { src: game.image, alt: game.name, fallback: platform } : platform;
 }
 
 /** A tournament's feature image, else its game's image, else the platform photo. */
 export function tournamentImage(t: { image?: string; title: string } | null | undefined, game?: Pick<Game, "name" | "platform" | "image"> | null): SiteImage {
-  if (t?.image) return { src: t.image, alt: t.title };
-  return gameImage(game);
+  const cover = gameImage(game);
+  return t?.image ? { src: t.image, alt: t.title, fallback: cover } : cover;
 }
 
 /** Default cover when a post has no image of its own. */
@@ -57,7 +59,8 @@ export const POST_DEFAULT_IMAGE: Record<PostType, SiteImage> = {
 
 /** A post's own cover image, else the default for its type. */
 export function postImage(p: Pick<Post, "type" | "title" | "image">): SiteImage {
-  return p.image ? { src: p.image, alt: p.title } : POST_DEFAULT_IMAGE[p.type];
+  const cover = POST_DEFAULT_IMAGE[p.type];
+  return p.image ? { src: p.image, alt: p.title, fallback: cover } : cover;
 }
 
 /** Blog/news cover photo per post cover tone. */
