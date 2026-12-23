@@ -85,10 +85,6 @@ export function PostDetail({ type, params }: { type: PostType; params: Promise<{
           <h1 className="mt-2 font-display text-[1.75rem] font-semibold leading-tight tracking-tight sm:text-4xl">{post.title}</h1>
           <p className="mt-3 text-base leading-relaxed text-muted sm:text-lg">{post.excerpt}</p>
           <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-            <span>
-              By <span className="text-fg">{post.author}</span>
-            </span>
-            <span aria-hidden>·</span>
             <time dateTime={post.publishedAt}>{formatDateIST(post.publishedAt)}</time>
             <span aria-hidden>·</span>
             <span>{post.readingMinutes} min read</span>

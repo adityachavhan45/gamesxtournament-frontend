@@ -31,8 +31,7 @@ export function PostCard({ post, featured = false, eager, priority }: { post: Po
         </Link>
       </h3>
       <p className={cn("mt-2 text-sm leading-relaxed text-muted", featured ? "max-w-2xl sm:text-base" : "line-clamp-3")}>{post.excerpt}</p>
-      <div className="mt-auto flex items-center justify-between pt-4 text-xs text-muted">
-        <span>By {post.author}</span>
+      <div className="mt-auto flex items-center justify-end pt-4 text-xs text-muted">
         <ArrowUpRight className="size-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-fg" aria-hidden />
       </div>
       </div>

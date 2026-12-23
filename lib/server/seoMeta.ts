@@ -76,7 +76,7 @@ export function postMetadata(post: Post | null): Metadata {
     imageAlt: img.alt,
     noindex: !!post.seo?.noindex,
     type: "article",
-    article: { publishedTime: post.publishedAt, modifiedTime: post.updatedAt, authors: [post.author], section: post.category },
+    article: { publishedTime: post.publishedAt, modifiedTime: post.updatedAt, authors: [SITE_NAME], section: post.category },
   });
 }
 
@@ -167,7 +167,7 @@ export function postJsonLd(post: Post) {
         image: [abs(postImage(post).src)],
         datePublished: post.publishedAt,
         dateModified: post.updatedAt ?? post.publishedAt,
-        author: { "@type": "Person", name: post.author },
+        author: ORGANIZATION,
         publisher: { ...ORGANIZATION, logo: { "@type": "ImageObject", url: `${SITE_URL}/gamesxtournament.webp` } },
         articleSection: post.category,
         keywords: post.seo?.focusKeyword || undefined,

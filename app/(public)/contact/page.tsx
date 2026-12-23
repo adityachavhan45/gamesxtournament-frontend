@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { Clock, Mail, MapPin } from "lucide-react";
+import { Clock, Mail } from "lucide-react";
 import { ContactForm } from "@/components/legal/ContactForm";
-import { Edit } from "@/components/legal/LegalLayout";
 import { PageHero } from "@/components/layout/PageHero";
 import { IMAGES } from "@/lib/images";
 import { staticMetadata, staticPageJsonLd } from "@/lib/seo/staticPage";
@@ -32,16 +31,13 @@ export default function ContactPage() {
       </section>
       <aside className="space-y-4 rounded-xl border border-border bg-surface p-5 text-sm lg:self-start" aria-label="Contact details">
         <p className="flex items-start gap-2">
-          <Mail className="mt-0.5 size-4 text-primary" aria-hidden /> <Edit>support email</Edit>
-        </p>
-        <p className="flex items-start gap-2">
-          <MapPin className="mt-0.5 size-4 text-primary" aria-hidden /> <Edit>Registered address</Edit>
+          <Mail className="mt-0.5 size-4 text-primary" aria-hidden />
+          <a href="mailto:gamesxtournaments@gmail.com" className="break-all hover:text-primary focus-visible:text-primary">
+            gamesxtournaments@gmail.com
+          </a>
         </p>
         <p className="flex items-start gap-2">
           <Clock className="mt-0.5 size-4 text-primary" aria-hidden /> Mon–Sat, 10 AM – 8 PM IST
-        </p>
-        <p className="text-muted">
-          Grievance Officer: <Edit>name, email</Edit>
         </p>
       </aside>
     </div>
