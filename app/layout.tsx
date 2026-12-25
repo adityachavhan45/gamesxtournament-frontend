@@ -4,6 +4,7 @@ import { Providers } from "@/components/layout/Providers";
 import { SITE_KEYWORDS, SITE_NAME, SITE_URL } from "@/lib/api/seo";
 import { siteJsonLd } from "@/lib/server/seoMeta";
 import { JsonLd } from "@/components/seo/JsonLd";
+import GoogleAnalytics from "@/components/googleanalyatics";
 import "./globals.css";
 
 // Self-hosted (latin subset, variable weight) so builds and dev never depend on reaching Google Fonts.
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en-IN" className={`${inter.variable} ${interTight.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col bg-bg text-fg">
+        <GoogleAnalytics />
         <JsonLd data={siteJsonLd()} />
         <Providers>{children}</Providers>
       </body>
