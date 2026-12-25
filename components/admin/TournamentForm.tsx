@@ -5,7 +5,6 @@ import { useFieldArray, useForm, useWatch, type Resolver } from "react-hook-form
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Plus, Trash2 } from "lucide-react";
-import { adminApi } from "@/lib/api";
 import { formatINR, fromISTInput, PLATFORM_LABEL, teamSizeLabel, toISTInput } from "@/lib/format";
 import { useGames } from "@/hooks/useGames";
 import type { Tournament, TournamentInput } from "@/lib/types";
@@ -19,7 +18,7 @@ import { seoFormSchema } from "@/lib/validation";
 import { defaultTournamentDescription } from "@/lib/seoDefaults";
 import { Input, Select, Textarea } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
-import { adminTournamentPath } from "@/lib/paths";
+import { useAdminChannel } from "./AdminChannel";
 
 const num = (label: string, min = 0) =>
   z.number({ message: `${label} is required` }).refine((v) => Number.isFinite(v), `${label} is required`).refine((v) => v >= min, `${label} must be at least ${min}`);
@@ -136,6 +135,7 @@ export function TournamentForm({ tournament }: { tournament?: Tournament }) {
     getValues,
     formState: { errors, isSubmitting },
   } = useForm<Values>({ resolver, defaultValues: toValues(tournament), mode: "onTouched" });
+  const { api, isApp, tournamentPath } = useAdminChannel();
   const { games, getGame } = useGames();
   const gameId = useWatch({ control, name: "game" });
   const selectedGame = getGame(gameId);
@@ -176,9 +176,9 @@ export function TournamentForm({ tournament }: { tournament?: Tournament }) {
       seo: v.seo,
     };
     try {
-      const saved = tournament ? await adminApi.updateTournament(tournament.id, input) : await adminApi.createTournament(input);
+      const saved = tournament ? await api.updateTournament(tournament.id, input) : await api.createTournament(input);
       toast.success(tournament ? "Tournament updated" : "Tournament created", saved.title);
-      router.push(adminTournamentPath(saved));
+      router.push(tournamentPath(saved));
     } catch (e) {
       toast.error("Couldn't save tournament", e instanceof Error ? e.message : undefined);
     }
@@ -288,19 +288,22 @@ export function TournamentForm({ tournament }: { tournament?: Tournament }) {
         </CardBody>
       </Card>
 
-      <SeoFields
-        value={seo}
-        onChange={(patch) => setValue("seo", { ...seo, ...patch }, { shouldDirty: true, shouldValidate: !!errors.seo })}
-        errors={{ slug: errors.seo?.slug?.message, metaTitle: errors.seo?.metaTitle?.message, metaDescription: errors.seo?.metaDescription?.message, focusKeyword: errors.seo?.focusKeyword?.message }}
-        basePath="/tournaments/"
-        name={title}
-        savedSlug={tournament?.slug}
-        fallbackDescription={defaultTournamentDescription(
-          { title: title || "This tournament", startTime: startTime && !Number.isNaN(Date.parse(`${startTime}:00+05:30`)) ? fromISTInput(startTime) : undefined, entryFee: Number(entryFee) || 0, prizePool: Number(pool) || 0, survivalBased, killBased, perKillPrize: Number(perKillPrize) || 0, teamSize: Number(teamSize) || 1, map: map || "-" },
-          selectedGame?.name,
-        )}
-        contentText={`${title} ${map} ${rules} ${selectedGame?.name ?? ""}`}
-      />
+      {/* App tournaments have no public web page, so there is nothing for search engines. */}
+      {!isApp && (
+        <SeoFields
+          value={seo}
+          onChange={(patch) => setValue("seo", { ...seo, ...patch }, { shouldDirty: true, shouldValidate: !!errors.seo })}
+          errors={{ slug: errors.seo?.slug?.message, metaTitle: errors.seo?.metaTitle?.message, metaDescription: errors.seo?.metaDescription?.message, focusKeyword: errors.seo?.focusKeyword?.message }}
+          basePath="/tournaments/"
+          name={title}
+          savedSlug={tournament?.slug}
+          fallbackDescription={defaultTournamentDescription(
+            { title: title || "This tournament", startTime: startTime && !Number.isNaN(Date.parse(`${startTime}:00+05:30`)) ? fromISTInput(startTime) : undefined, entryFee: Number(entryFee) || 0, prizePool: Number(pool) || 0, survivalBased, killBased, perKillPrize: Number(perKillPrize) || 0, teamSize: Number(teamSize) || 1, map: map || "-" },
+            selectedGame?.name,
+          )}
+          contentText={`${title} ${map} ${rules} ${selectedGame?.name ?? ""}`}
+        />
+      )}
 
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={() => router.back()}>

@@ -2,7 +2,7 @@
 
 import { useDeferredValue, useState } from "react";
 import { Ban, Search, UserCheck, Users, Wallet } from "lucide-react";
-import { adminApi, type AdminPlayer } from "@/lib/api";
+import type { AdminPlayer } from "@/lib/api";
 import { useApi } from "@/hooks/useApi";
 import { useResetOnHide } from "@/hooks/useResetOnHide";
 import { useAuth } from "@/lib/auth";
@@ -16,6 +16,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonList } from "@/components/ui/Skeleton";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/Table";
 import { useToast } from "@/components/ui/Toast";
+import { useAdminChannel } from "./AdminChannel";
 import { AdminPageHeader } from "./AdminShell";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { PlayerWalletModal } from "./PlayerWalletModal";
@@ -26,6 +27,7 @@ export function RoleBadge({ role }: { role: User["role"] }) {
 }
 
 export function AdminUsers() {
+  const { api, isApp } = useAdminChannel();
   const { user: me } = useAuth();
   const { getGame } = useGames();
   const toast = useToast();
@@ -37,11 +39,11 @@ export function AdminUsers() {
     setWalletOf(null);
   });
   const q = useDeferredValue(search);
-  const { data, initialLoading, setData } = useApi(() => adminApi.listUsers(q), `users:${q}`);
+  const { data, initialLoading, setData } = useApi(() => api.listUsers(q), `users:${q}`);
 
   return (
     <>
-      <AdminPageHeader title="Users" description="Search players, manage bans and update wallet funds (prizes, credits, deductions)." />
+      <AdminPageHeader title={isApp ? "Players" : "Users"} description={isApp ? "Same accounts as the website. The funds here are the mobile app wallet only." : "Search players, manage bans and update wallet funds (prizes, credits, deductions)."} />
       <div className="mb-4 max-w-md">
         <Input label="Search users" type="search" placeholder="Name, email or phone" value={search} onChange={(e) => setSearch(e.target.value)} leading={<Search className="size-4" />} />
       </div>
@@ -50,13 +52,13 @@ export function AdminUsers() {
       ) : !data?.length ? (
         <EmptyState icon={<Users className="size-6" />} title="No users found" description="Try a different search." />
       ) : (
-        <Table caption="Users" labels={["Name", "Contact", "Game IDs", "Wallet", "Joined", "Status", "Action"]}>
+        <Table caption="Users" labels={["Name", "Contact", "Game IDs", isApp ? "App wallet" : "Wallet", "Joined", "Status", "Action"]}>
           <THead>
             <tr>
               <TH>Name</TH>
               <TH>Contact</TH>
               <TH>Game IDs</TH>
-              <TH>Wallet</TH>
+              <TH>{isApp ? "App wallet" : "Wallet"}</TH>
               <TH>Joined</TH>
               <TH>Status</TH>
               <TH className="text-right">Action</TH>
@@ -115,11 +117,11 @@ export function AdminUsers() {
         description={
           target?.banned ? (
             <>
-              <strong className="text-fg">{target.name}</strong> will be able to log in and join tournaments again.
+              <strong className="text-fg">{target.name}</strong> will be able to log in and join tournaments again, on the website and in the app.
             </>
           ) : (
             <>
-              <strong className="text-fg">{target?.name}</strong> won&apos;t be able to log in or join tournaments.
+              <strong className="text-fg">{target?.name}</strong> won&apos;t be able to log in or join tournaments, on the website or in the app.
             </>
           )
         }
@@ -128,7 +130,7 @@ export function AdminUsers() {
         onConfirm={async () => {
           if (!target) return;
           try {
-            const updated = await adminApi.setBanned(target.id, !target.banned);
+            const updated = await api.setBanned(target.id, !target.banned);
             setData((list) => (list ?? []).map((u) => (u.id === updated.id ? updated : u)));
             toast.success(updated.banned ? "User banned" : "User unbanned", updated.name);
           } catch (e) {

@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { Banknote, ClipboardList, IndianRupee, Swords, Trophy, Users } from "lucide-react";
-import { adminApi } from "@/lib/api";
 import { useApi } from "@/hooks/useApi";
 import { formatINR, formatIST, formatNumber, timeAgo } from "@/lib/format";
 import { Badge } from "@/components/ui/Badge";
@@ -10,27 +9,31 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton, SkeletonList } from "@/components/ui/Skeleton";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/Table";
+import { useAdminChannel } from "./AdminChannel";
 import { AdminPageHeader } from "./AdminShell";
-import { adminTournamentPath } from "@/lib/paths";
 
+/** Overview of one channel. In the mobile app section the shared user count makes room for UPI payments to approve. */
 export function AdminDashboard() {
-  const stats = useApi(() => adminApi.stats(), "stats");
-  const recent = useApi(() => adminApi.recentRegistrations(8), "recent");
+  const { api, base, isApp, tournamentPath } = useAdminChannel();
+  const stats = useApi(() => api.stats(), "stats");
+  const recent = useApi(() => api.recentRegistrations(8), "recent");
 
   const cards = stats.data
     ? [
-        { label: "Total users", value: formatNumber(stats.data.totalUsers), icon: Users, tone: "text-accent" },
+        isApp
+          ? { label: "UPI payments to approve", value: formatNumber(stats.data.pendingDeposits ?? 0), icon: IndianRupee, tone: "text-accent", href: `${base}/payments` }
+          : { label: "Total users", value: formatNumber(stats.data.totalUsers), icon: Users, tone: "text-accent" },
         { label: "Active tournaments", value: formatNumber(stats.data.activeTournaments), icon: Swords, tone: "text-primary" },
         { label: "Registrations (24h)", value: formatNumber(stats.data.registrationsToday), icon: ClipboardList, tone: "text-success" },
         { label: "Entry fee revenue", value: formatINR(stats.data.revenue), icon: IndianRupee, tone: "text-warning" },
         { label: "Prizes paid", value: formatINR(stats.data.prizesPaid), icon: Trophy, tone: "text-gold" },
-        { label: "Pending withdrawals", value: formatNumber(stats.data.pendingWithdrawals), icon: Banknote, tone: "text-danger", href: "/admin/withdrawals" },
+        { label: "Pending withdrawals", value: formatNumber(stats.data.pendingWithdrawals), icon: Banknote, tone: "text-danger", href: `${base}/withdrawals` },
       ]
     : [];
 
   return (
     <>
-      <AdminPageHeader title="Dashboard" description="Overview of platform activity." />
+      <AdminPageHeader title={isApp ? "Mobile app" : "Dashboard"} description={isApp ? "Tournaments, wallets and payments of the mobile app only." : "Overview of platform activity."} />
       <section aria-label="Statistics" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {stats.initialLoading
           ? Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-24" />)
@@ -55,7 +58,7 @@ export function AdminDashboard() {
             })}
       </section>
       <Card className="mt-6">
-        <CardHeader title="Recent registrations" action={<Link href="/admin/tournaments" className="text-sm text-primary hover:underline">Tournaments →</Link>} />
+        <CardHeader title="Recent registrations" action={<Link href={`${base}/tournaments`} className="text-sm text-primary hover:underline">Tournaments →</Link>} />
         <div className="p-4">
           {recent.initialLoading ? (
             <SkeletonList count={5} className="space-y-2" itemClassName="h-10" />
@@ -78,7 +81,7 @@ export function AdminDashboard() {
                     <TD className="font-medium">{r.teamName}</TD>
                     <TD>{r.userName}</TD>
                     <TD>
-                      <Link href={adminTournamentPath({ id: r.tournamentId, slug: r.tournamentSlug })} className="hover:text-primary">
+                      <Link href={tournamentPath({ id: r.tournamentId, slug: r.tournamentSlug })} className="hover:text-primary">
                         {r.tournamentTitle}
                       </Link>
                     </TD>

@@ -84,3 +84,12 @@ Steps:
 
 ## Wallet history wording (2026-12-23)
 - Players see "Money added / Money deducted: <reason>" instead of "Added / Deducted by admin" (backend services/wallet.js, applied on read, so old entries change too). Admin > Users > Funds keeps the original wording.
+
+## Mobile app section in admin (2026-12-27)
+- /admin/dashboard/mobile-app: overview, tournaments (list/new/manage/edit), players (app wallet), payments, withdrawals. Its data is separate from the website's; player accounts, games and posts stay shared.
+- Inside it the sidebar shows only the app's links plus "Website admin" to go back (AdminShell).
+- Same components as the website's admin pages. components/admin/AdminChannel.tsx decides whose data they use (adminApi.channelApi(channel)); the mobile-app layout sets "app".
+- App payments: payment QRs and optional direct UPI (default off); an admin approves each UTR. Only a super admin can change them. No Razorpay in the app (removed on request); the website still uses it.
+- Payment QRs: a super admin adds QR images with a fixed amount. Many per amount, one active per amount (activating one switches off the others). The app shows the active amounts, the player pays and sends the UTR, an admin approves. Amount and image can't be edited; delete and add again.
+- App tournaments have no public web page, so the form hides the SEO fields and Manage hides the public links.
+- Deploy order: database backup, backend, website, app.

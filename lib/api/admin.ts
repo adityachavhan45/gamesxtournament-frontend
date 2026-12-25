@@ -1,11 +1,5 @@
 import { api, orNull, query, seg } from "./http";
-import type { AdminStats, Game, GameInput, Post, PostInput, PostType, Registration, Result, Role, Tournament, TournamentInput, TournamentStatus, User, WalletSummary, Withdrawal, WithdrawalStatus } from "../types";
-
-/* ---------- Dashboard ---------- */
-
-export async function stats(): Promise<AdminStats> {
-  return api<AdminStats>("/admin/tournaments/stats");
-}
+import type { AdminStats, Channel, Game, GameInput, Post, PostInput, PostType, Registration, Result, Role, Tournament, TournamentInput, TournamentStatus, User, WalletSummary, Withdrawal, WithdrawalStatus } from "../types";
 
 export interface AdminRegistrationRow extends Registration {
   tournamentTitle: string;
@@ -15,71 +9,11 @@ export interface AdminRegistrationRow extends Registration {
   entryFee?: number;
 }
 
-export async function recentRegistrations(count = 8): Promise<AdminRegistrationRow[]> {
-  const { registrations } = await api<{ registrations: AdminRegistrationRow[] }>(`/admin/tournaments/registrations/recent${query({ count })}`);
-  return registrations;
-}
-
-/* ---------- Tournaments (backend) ---------- */
-
-export async function listTournaments(params: { search?: string; status?: TournamentStatus } = {}): Promise<Tournament[]> {
-  const { tournaments } = await api<{ tournaments: Tournament[] }>(`/admin/tournaments${query(params)}`);
-  return tournaments;
-}
-
-export async function getTournament(id: string): Promise<Tournament | null> {
-  const r = await orNull(api<{ tournament: Tournament }>(`/admin/tournaments/${seg(id)}`));
-  return r?.tournament ?? null;
-}
-
-export async function createTournament(input: TournamentInput): Promise<Tournament> {
-  const { tournament } = await api<{ tournament: Tournament }>("/admin/tournaments", { method: "POST", json: input });
-  return tournament;
-}
-
-export async function updateTournament(id: string, input: TournamentInput): Promise<Tournament> {
-  const { tournament } = await api<{ tournament: Tournament }>(`/admin/tournaments/${seg(id)}`, { method: "PUT", json: input });
-  return tournament;
-}
-
-/** Also deletes its feature image from Cloudinary (unless used elsewhere). */
-export async function deleteTournament(id: string): Promise<ImageCleanup | undefined> {
-  const r = await api<{ images?: ImageCleanup }>(`/admin/tournaments/${seg(id)}`, { method: "DELETE" });
-  return r.images;
-}
-
-/** Cancels the tournament; the backend refunds every entry fee to the players' wallets. */
-export async function cancelTournament(id: string): Promise<Tournament> {
-  const { tournament } = await api<{ tournament: Tournament; refunded: number }>(`/admin/tournaments/${seg(id)}/cancel`, { method: "POST" });
-  return tournament;
-}
-
-export async function tournamentRegistrations(id: string): Promise<AdminRegistrationRow[]> {
-  const { registrations } = await api<{ registrations: AdminRegistrationRow[] }>(`/admin/tournaments/${seg(id)}/registrations`);
-  return registrations;
-}
-
-/** Removes one team, frees its slot and refunds the entry fee to the player's wallet. */
-export async function removeRegistration(id: string, registrationId: string, input: { reason: string }): Promise<{ registration: Registration; refunded: number }> {
-  return api(`/admin/tournaments/${seg(id)}/registrations/${seg(registrationId)}/remove`, { method: "POST", json: input });
-}
-
 export interface PrizePayoutReport {
   paid: { teamName: string; amount: number }[];
   alreadyPaid: { teamName: string; amount: number }[];
   /** Result team names that match no registered team (pay them manually from Users). */
   unmatched: string[];
-}
-
-/** Credits each result's prize to the matching team's wallet. Each team is paid only once. */
-export async function payPrizes(id: string): Promise<PrizePayoutReport> {
-  const { report } = await api<{ report: PrizePayoutReport }>(`/admin/tournaments/${seg(id)}/pay-prizes`, { method: "POST" });
-  return report;
-}
-
-export async function publishRoom(id: string, roomId: string, roomPass: string): Promise<Tournament> {
-  const { tournament } = await api<{ tournament: Tournament }>(`/admin/tournaments/${seg(id)}/room`, { method: "PUT", json: { roomId, roomPass } });
-  return tournament;
 }
 
 export interface ResultInput {
@@ -91,32 +25,9 @@ export interface ResultInput {
   prize: number;
 }
 
-export async function saveResults(id: string, rows: ResultInput[], markCompleted = true): Promise<Result[]> {
-  const { results } = await api<{ results: Result[] }>(`/admin/tournaments/${seg(id)}/results`, { method: "PUT", json: { rows, markCompleted } });
-  return results;
-}
-
-/* ---------- Players (backend `players` table) ---------- */
-
-export type AdminPlayer = User & { walletBalance: number; pendingWithdrawal: number };
-
-export async function listUsers(search = ""): Promise<AdminPlayer[]> {
-  const { players } = await api<{ players: AdminPlayer[] }>(`/admin/players${query({ search })}`);
-  return players;
-}
-
-export async function setBanned(userId: string, banned: boolean): Promise<AdminPlayer> {
-  const { player } = await api<{ player: AdminPlayer }>(`/admin/players/${seg(userId)}/ban`, { method: "POST", json: { banned } });
-  return player;
-}
-
 export interface PlayerWallet {
   player: AdminPlayer;
   wallet: WalletSummary;
-}
-
-export async function playerWallet(userId: string): Promise<PlayerWallet> {
-  return api<PlayerWallet>(`/admin/players/${seg(userId)}/wallet`);
 }
 
 export interface WalletAdjustInput {
@@ -125,28 +36,222 @@ export interface WalletAdjustInput {
   note: string;
 }
 
-/** Adds (prize / credit) or deducts money from a player's wallet. */
-export async function adjustWallet(userId: string, input: WalletAdjustInput): Promise<PlayerWallet> {
-  return api<PlayerWallet>(`/admin/players/${seg(userId)}/wallet`, { method: "POST", json: input });
-}
-
-/* ---------- Withdrawals ---------- */
+export type AdminPlayer = User & { walletBalance: number; pendingWithdrawal: number };
 
 export type AdminWithdrawal = Withdrawal & { player: { id: string; name: string; email: string; phone: string; walletBalance: number } };
 
-export async function listWithdrawals(status?: WithdrawalStatus): Promise<{ withdrawals: AdminWithdrawal[]; pending: { count: number; total: number } }> {
-  return api(`/admin/withdrawals${query({ status })}`);
+/**
+ * Everything the website and the mobile app keep separate: tournaments, wallets and withdrawals.
+ * Same calls for both; the channel decides whose data they work on. Components get theirs from useAdminChannel().
+ */
+export function channelApi(channel: Channel) {
+  const base = channel === "app" ? "/admin/app" : "/admin";
+
+  /* ---------- Dashboard ---------- */
+
+  async function stats(): Promise<AdminStats> {
+    return api<AdminStats>(`${base}/tournaments/stats`);
+  }
+
+  async function recentRegistrations(count = 8): Promise<AdminRegistrationRow[]> {
+    const { registrations } = await api<{ registrations: AdminRegistrationRow[] }>(`${base}/tournaments/registrations/recent${query({ count })}`);
+    return registrations;
+  }
+
+  /* ---------- Tournaments (backend) ---------- */
+
+  async function listTournaments(params: { search?: string; status?: TournamentStatus } = {}): Promise<Tournament[]> {
+    const { tournaments } = await api<{ tournaments: Tournament[] }>(`${base}/tournaments${query(params)}`);
+    return tournaments;
+  }
+
+  async function getTournament(id: string): Promise<Tournament | null> {
+    const r = await orNull(api<{ tournament: Tournament }>(`${base}/tournaments/${seg(id)}`));
+    return r?.tournament ?? null;
+  }
+
+  async function createTournament(input: TournamentInput): Promise<Tournament> {
+    const { tournament } = await api<{ tournament: Tournament }>(`${base}/tournaments`, { method: "POST", json: input });
+    return tournament;
+  }
+
+  async function updateTournament(id: string, input: TournamentInput): Promise<Tournament> {
+    const { tournament } = await api<{ tournament: Tournament }>(`${base}/tournaments/${seg(id)}`, { method: "PUT", json: input });
+    return tournament;
+  }
+
+  /** Also deletes its feature image from Cloudinary (unless used elsewhere). */
+  async function deleteTournament(id: string): Promise<ImageCleanup | undefined> {
+    const r = await api<{ images?: ImageCleanup }>(`${base}/tournaments/${seg(id)}`, { method: "DELETE" });
+    return r.images;
+  }
+
+  /** Cancels the tournament; the backend refunds every entry fee to the players' wallets. */
+  async function cancelTournament(id: string): Promise<Tournament> {
+    const { tournament } = await api<{ tournament: Tournament; refunded: number }>(`${base}/tournaments/${seg(id)}/cancel`, { method: "POST" });
+    return tournament;
+  }
+
+  async function tournamentRegistrations(id: string): Promise<AdminRegistrationRow[]> {
+    const { registrations } = await api<{ registrations: AdminRegistrationRow[] }>(`${base}/tournaments/${seg(id)}/registrations`);
+    return registrations;
+  }
+
+  /** Removes one team, frees its slot and refunds the entry fee to the player's wallet. */
+  async function removeRegistration(id: string, registrationId: string, input: { reason: string }): Promise<{ registration: Registration; refunded: number }> {
+    return api(`${base}/tournaments/${seg(id)}/registrations/${seg(registrationId)}/remove`, { method: "POST", json: input });
+  }
+
+  /** Credits each result's prize to the matching team's wallet. Each team is paid only once. */
+  async function payPrizes(id: string): Promise<PrizePayoutReport> {
+    const { report } = await api<{ report: PrizePayoutReport }>(`${base}/tournaments/${seg(id)}/pay-prizes`, { method: "POST" });
+    return report;
+  }
+
+  async function publishRoom(id: string, roomId: string, roomPass: string): Promise<Tournament> {
+    const { tournament } = await api<{ tournament: Tournament }>(`${base}/tournaments/${seg(id)}/room`, { method: "PUT", json: { roomId, roomPass } });
+    return tournament;
+  }
+
+  async function saveResults(id: string, rows: ResultInput[], markCompleted = true): Promise<Result[]> {
+    const { results } = await api<{ results: Result[] }>(`${base}/tournaments/${seg(id)}/results`, { method: "PUT", json: { rows, markCompleted } });
+    return results;
+  }
+
+  /* ---------- Players (backend `players` table) ---------- */
+
+  async function listUsers(search = ""): Promise<AdminPlayer[]> {
+    const { players } = await api<{ players: AdminPlayer[] }>(`${base}/players${query({ search })}`);
+    return players;
+  }
+
+  async function setBanned(userId: string, banned: boolean): Promise<AdminPlayer> {
+    const { player } = await api<{ player: AdminPlayer }>(`${base}/players/${seg(userId)}/ban`, { method: "POST", json: { banned } });
+    return player;
+  }
+
+  async function playerWallet(userId: string): Promise<PlayerWallet> {
+    return api<PlayerWallet>(`${base}/players/${seg(userId)}/wallet`);
+  }
+
+  /** Adds (prize / credit) or deducts money from a player's wallet. */
+  async function adjustWallet(userId: string, input: WalletAdjustInput): Promise<PlayerWallet> {
+    return api<PlayerWallet>(`${base}/players/${seg(userId)}/wallet`, { method: "POST", json: input });
+  }
+
+  /* ---------- Withdrawals ---------- */
+
+  async function listWithdrawals(status?: WithdrawalStatus): Promise<{ withdrawals: AdminWithdrawal[]; pending: { count: number; total: number } }> {
+    return api(`${base}/withdrawals${query({ status })}`);
+  }
+
+  /** Mark as paid (after sending the money). This is when the amount leaves the player's wallet. */
+  async function completeWithdrawal(id: string, note: string): Promise<AdminWithdrawal> {
+    const { withdrawal } = await api<{ withdrawal: AdminWithdrawal }>(`${base}/withdrawals/${seg(id)}/complete`, { method: "POST", json: { note } });
+    return withdrawal;
+  }
+
+  async function rejectWithdrawal(id: string, note: string): Promise<AdminWithdrawal> {
+    const { withdrawal } = await api<{ withdrawal: AdminWithdrawal }>(`${base}/withdrawals/${seg(id)}/reject`, { method: "POST", json: { note } });
+    return withdrawal;
+  }
+
+  /** Final standings from the channel's public API. */
+  async function getResults(id: string): Promise<Result[]> {
+    const r = await orNull(api<{ results: Result[] }>(`${channel === "app" ? "/app" : ""}/tournaments/${seg(id)}/results`));
+    return r?.results ?? [];
+  }
+
+  return { stats, recentRegistrations, listTournaments, getTournament, createTournament, updateTournament, deleteTournament, cancelTournament, tournamentRegistrations, removeRegistration, payPrizes, publishRoom, saveResults, listUsers, setBanned, playerWallet, adjustWallet, listWithdrawals, completeWithdrawal, rejectWithdrawal, getResults };
 }
 
-/** Mark as paid (after sending the money). This is when the amount leaves the player's wallet. */
-export async function completeWithdrawal(id: string, note: string): Promise<AdminWithdrawal> {
-  const { withdrawal } = await api<{ withdrawal: AdminWithdrawal }>(`/admin/withdrawals/${seg(id)}/complete`, { method: "POST", json: { note } });
-  return withdrawal;
+export type AdminChannelApi = ReturnType<typeof channelApi>;
+
+/* ---------- Mobile app payments ---------- */
+
+export interface AppPaymentSettings {
+  upiEnabled: boolean;
+  upiId: string;
+  upiName: string;
+  updatedAt: string | null;
 }
 
-export async function rejectWithdrawal(id: string, note: string): Promise<AdminWithdrawal> {
-  const { withdrawal } = await api<{ withdrawal: AdminWithdrawal }>(`/admin/withdrawals/${seg(id)}/reject`, { method: "POST", json: { note } });
-  return withdrawal;
+export interface AppPaymentSettingsState {
+  settings: AppPaymentSettings;
+  /** Only a super admin can change where players' money goes. */
+  canEdit: boolean;
+}
+
+export async function appPaymentSettings(): Promise<AppPaymentSettingsState> {
+  return api<AppPaymentSettingsState>("/admin/app/payments/settings");
+}
+
+export async function saveAppPaymentSettings(input: Pick<AppPaymentSettings, "upiEnabled" | "upiId" | "upiName">): Promise<AppPaymentSettingsState> {
+  return api<AppPaymentSettingsState>("/admin/app/payments/settings", { method: "PUT", json: input });
+}
+
+/** A QR image players pay to in the app, for one fixed amount. Only one per amount is active; players see the active ones. */
+export interface PaymentQr {
+  id: string;
+  amount: number;
+  image: string;
+  accountName: string;
+  upiId: string;
+  active: boolean;
+}
+
+export interface PaymentQrState {
+  qrs: PaymentQr[];
+  /** Only a super admin can change them. */
+  canEdit: boolean;
+}
+
+const QRS_PATH = "/admin/app/payments/qrs";
+
+export async function paymentQrs(): Promise<PaymentQrState> {
+  return api<PaymentQrState>(QRS_PATH);
+}
+
+/** `image` is a new upload as a data URL; the backend stores it. */
+export async function addPaymentQr(input: Omit<PaymentQr, "id">): Promise<PaymentQrState> {
+  return api<PaymentQrState>(QRS_PATH, { method: "POST", json: input });
+}
+
+/** Switching one on switches off the other QRs of the same amount. */
+export async function setPaymentQrActive(id: string, active: boolean): Promise<PaymentQrState> {
+  return api<PaymentQrState>(`${QRS_PATH}/${seg(id)}/active`, { method: "PATCH", json: { active } });
+}
+
+export async function deletePaymentQr(id: string): Promise<PaymentQrState> {
+  return api<PaymentQrState>(`${QRS_PATH}/${seg(id)}`, { method: "DELETE" });
+}
+
+export type UpiDepositStatus = "pending" | "approved" | "rejected";
+
+/** A direct UPI payment a player reported in the app. Credited only once an admin approves it. */
+export interface UpiDeposit {
+  id: string;
+  amount: number;
+  utr: string;
+  paidTo: string;
+  status: UpiDepositStatus;
+  adminNote?: string;
+  processedAt?: string;
+  createdAt: string;
+  player: { id: string; name: string; email: string; phone: string; walletBalance: number };
+}
+
+/** `utr` matches any part of the UTR number. */
+export async function listUpiDeposits({ status, utr }: { status?: UpiDepositStatus; utr?: string }): Promise<{ deposits: UpiDeposit[]; pending: { count: number; total: number } }> {
+  return api(`/admin/app/payments/deposits${query({ status, utr })}`);
+}
+
+export async function approveUpiDeposit(id: string): Promise<UpiDeposit> {
+  return (await api<{ deposit: UpiDeposit }>(`/admin/app/payments/deposits/${seg(id)}/approve`, { method: "POST" })).deposit;
+}
+
+export async function rejectUpiDeposit(id: string, note: string): Promise<UpiDeposit> {
+  return (await api<{ deposit: UpiDeposit }>(`/admin/app/payments/deposits/${seg(id)}/reject`, { method: "POST", json: { note } })).deposit;
 }
 
 /* ---------- Posts (backend: blog and news each have their own routes) ---------- */

@@ -6,7 +6,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ExternalLink, KeyRound, Pencil, Trophy, UserMinus, Users, Wallet } from "lucide-react";
-import { adminApi, tournamentsApi, type AdminRegistrationRow, type PrizePayoutReport } from "@/lib/api";
+import type { AdminRegistrationRow, PrizePayoutReport } from "@/lib/api";
 import { useApi } from "@/hooks/useApi";
 import { useResetOnHide } from "@/hooks/useResetOnHide";
 import { formatINR, formatIST, teamSizeLabel } from "@/lib/format";
@@ -20,9 +20,10 @@ import { Skeleton, SkeletonList } from "@/components/ui/Skeleton";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/Table";
 import { useToast } from "@/components/ui/Toast";
 import { StatusBadge, useGameLabel } from "@/components/tournament/GameBadge";
+import { useAdminChannel } from "./AdminChannel";
 import { AdminPageHeader } from "./AdminShell";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { adminTournamentPath, leaderboardPath, tournamentPath } from "@/lib/paths";
+import { leaderboardPath, tournamentPath } from "@/lib/paths";
 import { killPrizeFor, prizeHeadline, prizeTypeLabel } from "@/lib/prizes";
 import { useSlugUrl } from "@/hooks/useSlugUrl";
 
@@ -36,6 +37,7 @@ type RoomValues = z.infer<typeof roomSchema>;
 
 function PublishRoomForm({ tournament, onSaved }: { tournament: Tournament; onSaved: () => void }) {
   const toast = useToast();
+  const { api } = useAdminChannel();
   const {
     register,
     handleSubmit,
@@ -44,7 +46,7 @@ function PublishRoomForm({ tournament, onSaved }: { tournament: Tournament; onSa
 
   async function onSubmit(v: RoomValues) {
     try {
-      await adminApi.publishRoom(tournament.id, v.roomId, v.roomPass);
+      await api.publishRoom(tournament.id, v.roomId, v.roomPass);
       toast.success("Room details published", "Registered teams can see them 15 minutes before start.");
       onSaved();
     } catch (e) {
@@ -104,6 +106,7 @@ function initialRows(regs: AdminRegistrationRow[], results: Result[], survivalBa
 
 function ResultsEntry({ tournament, regs, results, onSaved }: { tournament: Tournament; regs: AdminRegistrationRow[]; results: Result[]; onSaved: () => void }) {
   const toast = useToast();
+  const { api } = useAdminChannel();
   const {
     register,
     control,
@@ -116,7 +119,7 @@ function ResultsEntry({ tournament, regs, results, onSaved }: { tournament: Tour
 
   async function onSubmit(v: ResultsValues) {
     try {
-      await adminApi.saveResults(tournament.id, v.rows);
+      await api.saveResults(tournament.id, v.rows);
       toast.success("Results saved", "Leaderboard updated and tournament marked completed.");
       onSaved();
     } catch (e) {
@@ -232,6 +235,7 @@ function ResultsEntry({ tournament, regs, results, onSaved }: { tournament: Tour
 /** Credits each result's prize to the matching team's wallet. Safe to press again (each team is paid once). */
 function PayPrizes({ tournament, results }: { tournament: Tournament; results: Result[] }) {
   const toast = useToast();
+  const { api, isApp } = useAdminChannel();
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<PrizePayoutReport | null>(null);
   const total = results.reduce((s, r) => s + r.prize, 0);
@@ -240,7 +244,7 @@ function PayPrizes({ tournament, results }: { tournament: Tournament; results: R
   async function pay() {
     setBusy(true);
     try {
-      const r = await adminApi.payPrizes(tournament.id);
+      const r = await api.payPrizes(tournament.id);
       setReport(r);
       const sum = r.paid.reduce((s, x) => s + x.amount, 0);
       if (r.paid.length) toast.success("Prizes paid", `${formatINR(sum)} credited to ${r.paid.length} team wallet(s).`);
@@ -272,7 +276,7 @@ function PayPrizes({ tournament, results }: { tournament: Tournament; results: R
             <li key={`a${x.teamName}`} className="text-muted">Already paid {formatINR(x.amount)} → {x.teamName}</li>
           ))}
           {report.unmatched.map((n) => (
-            <li key={`u${n}`} className="text-warning">No registered team named “{n}”. Pay manually from Users → Funds.</li>
+            <li key={`u${n}`} className="text-warning">No registered team named “{n}”. Pay manually from {isApp ? "Players" : "Users"} → Funds.</li>
           ))}
         </ul>
       )}
@@ -284,12 +288,13 @@ function PayPrizes({ tournament, results }: { tournament: Tournament; results: R
 
 function RemovePlayerDialog({ tournament, reg, onClose, onRemoved }: { tournament: Tournament; reg: AdminRegistrationRow; onClose: () => void; onRemoved: () => void }) {
   const toast = useToast();
+  const { api } = useAdminChannel();
   const fee = reg.entryFee ?? 0;
   const [reason, setReason] = useState("");
 
   async function remove() {
     try {
-      const { refunded } = await adminApi.removeRegistration(tournament.id, reg.id, { reason: reason.trim() });
+      const { refunded } = await api.removeRegistration(tournament.id, reg.id, { reason: reason.trim() });
       toast.success("Player removed", refunded ? `${formatINR(refunded)} refunded to ${reg.userName}'s wallet.` : `${reg.teamName} is out and the slot is free.`);
     } catch (e) {
       toast.error("Couldn't remove player", e instanceof Error ? e.message : undefined);
@@ -320,16 +325,17 @@ function RemovePlayerDialog({ tournament, reg, onClose, onRemoved }: { tournamen
 
 export function ManageTournament({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const t = useApi(() => adminApi.getTournament(id), `t:${id}`);
-  const regs = useApi(() => adminApi.tournamentRegistrations(id), `regs:${id}`);
-  const results = useApi(() => tournamentsApi.getResults(id), `res:${id}`);
-  useSlugUrl(t.data ? adminTournamentPath(t.data) : undefined);
+  const { api, base, isApp, tournamentPath: managePath } = useAdminChannel();
+  const t = useApi(() => api.getTournament(id), `t:${id}`);
+  const regs = useApi(() => api.tournamentRegistrations(id), `regs:${id}`);
+  const results = useApi(() => api.getResults(id), `res:${id}`);
+  useSlugUrl(t.data ? managePath(t.data) : undefined);
   const [removing, setRemoving] = useState<AdminRegistrationRow | null>(null);
   useResetOnHide(() => setRemoving(null));
   const { fullName: gameName } = useGameLabel(t.data?.game ?? "");
 
   if (t.initialLoading) return <ManageTournamentSkeleton />;
-  if (!t.data) return <EmptyState title="Tournament not found" action={<LinkButton href="/admin/tournaments">Back to tournaments</LinkButton>} />;
+  if (!t.data) return <EmptyState title="Tournament not found" action={<LinkButton href={`${base}/tournaments`}>Back to tournaments</LinkButton>} />;
   const tournament = t.data;
   const prize = prizeHeadline(tournament);
   const activeCount = regs.data?.length;
@@ -342,10 +348,12 @@ export function ManageTournament({ params }: { params: Promise<{ id: string }> }
         description={`${gameName} · ${teamSizeLabel(tournament.teamSize)} · ${tournament.map} · ${formatIST(tournament.startTime)}`}
         action={
           <div className="flex gap-2">
-            <LinkButton href={tournamentPath(tournament)} variant="ghost" size="sm" target="_blank">
-              <ExternalLink className="size-4" aria-hidden /> View
-            </LinkButton>
-            <LinkButton href={`${adminTournamentPath(tournament)}/edit`} variant="outline" size="sm">
+            {!isApp && (
+              <LinkButton href={tournamentPath(tournament)} variant="ghost" size="sm" target="_blank">
+                <ExternalLink className="size-4" aria-hidden /> View
+              </LinkButton>
+            )}
+            <LinkButton href={`${managePath(tournament)}/edit`} variant="outline" size="sm">
               <Pencil className="size-4" aria-hidden /> Edit
             </LinkButton>
           </div>
@@ -422,7 +430,7 @@ export function ManageTournament({ params }: { params: Promise<{ id: string }> }
         <Card>
           <CardHeader
             title={<span className="flex items-center gap-2"><Trophy className="size-5 text-gold" aria-hidden /> Results</span>}
-            action={<Link href={leaderboardPath(tournament)} target="_blank" className="text-sm text-primary hover:underline">Public leaderboard →</Link>}
+            action={isApp ? undefined : <Link href={leaderboardPath(tournament)} target="_blank" className="text-sm text-primary hover:underline">Public leaderboard →</Link>}
           />
           <CardBody>
             {regs.initialLoading || results.initialLoading ? (

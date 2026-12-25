@@ -221,6 +221,9 @@ export interface TournamentFilters {
   sort?: "start" | "prize";
 }
 
+/** Who tournaments, wallets and withdrawals belong to. Player accounts, games and posts are shared. */
+export type Channel = "website" | "app";
+
 export interface AdminStats {
   totalUsers: number;
   activeTournaments: number;
@@ -228,6 +231,8 @@ export interface AdminStats {
   revenue: number;
   prizesPaid: number;
   pendingWithdrawals: number;
+  /** Mobile app only: UPI payments waiting for approval. */
+  pendingDeposits?: number;
 }
 
 export type TournamentInput = Omit<Tournament, "id" | "filledSlots" | "status" | "roomId" | "roomPass" | "slug" | "seo" | "updatedAt"> & {

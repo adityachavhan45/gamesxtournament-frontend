@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useDeferredValue, useState } from "react";
 import { Pencil, Plus, Search, Settings2, Swords, Trash2, XCircle } from "lucide-react";
-import { adminApi } from "@/lib/api";
 import { describeCleanup } from "@/lib/api/admin";
 import { useApi } from "@/hooks/useApi";
 import { useResetOnHide } from "@/hooks/useResetOnHide";
@@ -17,13 +16,14 @@ import { SkeletonList } from "@/components/ui/Skeleton";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/Table";
 import { useToast } from "@/components/ui/Toast";
 import { GameBadge, StatusBadge } from "@/components/tournament/GameBadge";
+import { useAdminChannel } from "./AdminChannel";
 import { AdminPageHeader } from "./AdminShell";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { adminTournamentPath } from "@/lib/paths";
 
 const STATUSES: TournamentStatus[] = ["upcoming", "live", "completed", "cancelled"];
 
 export function AdminTournaments() {
+  const { api, base, isApp, tournamentPath } = useAdminChannel();
   const toast = useToast();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<TournamentStatus | "">("");
@@ -34,15 +34,15 @@ export function AdminTournaments() {
     setDeleting(null);
   });
   const q = useDeferredValue(search);
-  const { data, initialLoading, refetch } = useApi(() => adminApi.listTournaments({ search: q, status: status || undefined }), `${q}:${status}`);
+  const { data, initialLoading, refetch } = useApi(() => api.listTournaments({ search: q, status: status || undefined }), `${q}:${status}`);
 
   return (
     <>
       <AdminPageHeader
         title="Tournaments"
-        description="Create, edit, cancel and manage tournaments."
+        description={isApp ? "Shown only in the mobile app, never on the website." : "Create, edit, cancel and manage tournaments."}
         action={
-          <LinkButton href="/admin/tournaments/new" size="md">
+          <LinkButton href={`${base}/tournaments/new`} size="md">
             <Plus className="size-4" aria-hidden /> New tournament
           </LinkButton>
         }
@@ -54,7 +54,7 @@ export function AdminTournaments() {
       {initialLoading ? (
         <SkeletonList count={6} className="space-y-2" itemClassName="h-12" />
       ) : !data?.length ? (
-        <EmptyState icon={<Swords className="size-6" />} title="No tournaments found" action={<LinkButton href="/admin/tournaments/new">Create tournament</LinkButton>} />
+        <EmptyState icon={<Swords className="size-6" />} title="No tournaments found" action={<LinkButton href={`${base}/tournaments/new`}>Create tournament</LinkButton>} />
       ) : (
         <Table caption="Tournaments" labels={["Title", "Game / Format", "Start (IST)", "Entry", "Slots", "Status", "Actions"]}>
           <THead>
@@ -72,7 +72,7 @@ export function AdminTournaments() {
             {data.map((t) => (
               <TR key={t.id}>
                 <TD className="font-medium">
-                  <Link href={adminTournamentPath(t)} className="hover:text-primary">
+                  <Link href={tournamentPath(t)} className="hover:text-primary">
                     {t.title}
                   </Link>
                   <p className="text-xs text-muted">
@@ -94,10 +94,10 @@ export function AdminTournaments() {
                 </TD>
                 <TD>
                   <div className="flex justify-end gap-1">
-                    <LinkButton href={adminTournamentPath(t)} variant="ghost" size="sm" aria-label={`Manage ${t.title}`}>
+                    <LinkButton href={tournamentPath(t)} variant="ghost" size="sm" aria-label={`Manage ${t.title}`}>
                       <Settings2 className="size-4" aria-hidden />
                     </LinkButton>
-                    <LinkButton href={`${adminTournamentPath(t)}/edit`} variant="ghost" size="sm" aria-label={`Edit ${t.title}`}>
+                    <LinkButton href={`${tournamentPath(t)}/edit`} variant="ghost" size="sm" aria-label={`Edit ${t.title}`}>
                       <Pencil className="size-4" aria-hidden />
                     </LinkButton>
                     <Button variant="ghost" size="sm" aria-label={`Cancel ${t.title}`} disabled={t.status === "completed" || t.status === "cancelled"} onClick={() => setCancelling(t)}>
@@ -126,7 +126,7 @@ export function AdminTournaments() {
         onConfirm={async () => {
           if (!cancelling) return;
           try {
-            await adminApi.cancelTournament(cancelling.id);
+            await api.cancelTournament(cancelling.id);
             toast.success("Tournament cancelled", "Refunds have been initiated.");
             refetch();
           } catch (e) {
@@ -147,7 +147,7 @@ export function AdminTournaments() {
         onConfirm={async () => {
           if (!deleting) return;
           try {
-            const images = await adminApi.deleteTournament(deleting.id);
+            const images = await api.deleteTournament(deleting.id);
             if (images?.failed) toast.error(`${deleting.title} deleted`, describeCleanup(images));
             else toast.success("Tournament deleted", describeCleanup(images) ?? deleting.title);
             refetch();

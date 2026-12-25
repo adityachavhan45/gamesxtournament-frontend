@@ -3,7 +3,7 @@
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { adminApi, type AdminPlayer, type PlayerWallet } from "@/lib/api";
+import type { AdminPlayer, PlayerWallet } from "@/lib/api";
 import { useApi } from "@/hooks/useApi";
 import { cn, formatINR, formatIST } from "@/lib/format";
 import { Modal } from "@/components/ui/Modal";
@@ -11,6 +11,7 @@ import { Input, Select } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
 import { SkeletonList } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
+import { useAdminChannel } from "./AdminChannel";
 
 const schema = z.object({
   type: z.enum(["prize", "admin_credit", "admin_debit"]),
@@ -26,6 +27,7 @@ const TYPE_OPTIONS = [
 
 function AdjustForm({ player, onDone }: { player: AdminPlayer; onDone: (w: PlayerWallet) => void }) {
   const toast = useToast();
+  const { api } = useAdminChannel();
   const {
     register,
     handleSubmit,
@@ -38,7 +40,7 @@ function AdjustForm({ player, onDone }: { player: AdminPlayer; onDone: (w: Playe
 
   async function onSubmit(v: z.output<typeof schema>) {
     try {
-      const w = await adminApi.adjustWallet(player.id, v);
+      const w = await api.adjustWallet(player.id, v);
       toast.success(debit ? "Money deducted" : "Money added", `${formatINR(v.amount)} · new balance ${formatINR(w.wallet.balance)}`);
       reset({ type: v.type, amount: "", note: "" });
       onDone(w);
@@ -65,11 +67,12 @@ function AdjustForm({ player, onDone }: { player: AdminPlayer; onDone: (w: Playe
 
 /** Admin: one player's wallet: balance, add prize / credit / debit, full history. */
 export function PlayerWalletModal({ player, onClose, onChanged }: { player: AdminPlayer | null; onClose: () => void; onChanged: (p: AdminPlayer) => void }) {
-  const { data, initialLoading, setData } = useApi(() => (player ? adminApi.playerWallet(player.id) : Promise.resolve(null)), `pw:${player?.id ?? ""}`);
+  const { api, isApp } = useAdminChannel();
+  const { data, initialLoading, setData } = useApi(() => (player ? api.playerWallet(player.id) : Promise.resolve(null)), `pw:${player?.id ?? ""}`);
   const w = data?.wallet;
 
   return (
-    <Modal open={!!player} onClose={onClose} title={player ? `Wallet: ${player.name}` : "Wallet"} description={player?.email} size="lg">
+    <Modal open={!!player} onClose={onClose} title={player ? `${isApp ? "App wallet" : "Wallet"}: ${player.name}` : "Wallet"} description={player?.email} size="lg">
       {player && (
         <div className="space-y-4">
           <div className="flex flex-wrap gap-6">

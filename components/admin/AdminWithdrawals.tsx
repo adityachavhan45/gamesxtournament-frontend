@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Banknote, Check, Copy, X } from "lucide-react";
-import { adminApi, type AdminWithdrawal } from "@/lib/api";
+import type { AdminWithdrawal } from "@/lib/api";
 import { useApi } from "@/hooks/useApi";
 import { useCopy } from "@/hooks/useCopy";
 import { useResetOnHide } from "@/hooks/useResetOnHide";
@@ -20,6 +20,7 @@ import { SkeletonList } from "@/components/ui/Skeleton";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/Table";
 import { Tabs, TabPanel } from "@/components/ui/Tabs";
 import { useToast } from "@/components/ui/Toast";
+import { useAdminChannel } from "./AdminChannel";
 import { AdminPageHeader } from "./AdminShell";
 
 const STATUS_TONE = { pending: "warning", completed: "success", rejected: "danger" } as const;
@@ -52,6 +53,7 @@ const actionSchema = z.object({ note: z.string().trim().max(200, "Too long") });
 /** Complete (after paying) or reject a request. Rejecting needs a reason. */
 function ActionDialog({ action, onClose, onDone }: { action: { w: AdminWithdrawal; kind: "complete" | "reject" } | null; onClose: () => void; onDone: (w: AdminWithdrawal) => void }) {
   const toast = useToast();
+  const { api } = useAdminChannel();
   const complete = action?.kind === "complete";
   const schema = complete ? actionSchema : actionSchema.extend({ note: z.string().trim().min(3, "Tell the player why").max(200, "Too long") });
   const {
@@ -65,7 +67,7 @@ function ActionDialog({ action, onClose, onDone }: { action: { w: AdminWithdrawa
   async function onSubmit({ note }: { note: string }) {
     if (!action) return;
     try {
-      const w = complete ? await adminApi.completeWithdrawal(action.w.id, note) : await adminApi.rejectWithdrawal(action.w.id, note);
+      const w = complete ? await api.completeWithdrawal(action.w.id, note) : await api.rejectWithdrawal(action.w.id, note);
       toast.success(complete ? "Marked as paid" : "Request rejected", `${formatINR(w.amount)} · ${w.player.name}`);
       reset();
       onDone(w);
@@ -112,16 +114,17 @@ function ActionDialog({ action, onClose, onDone }: { action: { w: AdminWithdrawa
 }
 
 export function AdminWithdrawals() {
+  const { api, isApp } = useAdminChannel();
   const [tab, setTab] = useState<WithdrawalStatus>("pending");
   const [action, setAction] = useState<{ w: AdminWithdrawal; kind: "complete" | "reject" } | null>(null);
   useResetOnHide(() => setAction(null));
-  const { data, initialLoading, refetch } = useApi(() => adminApi.listWithdrawals(tab), `wd:${tab}`);
+  const { data, initialLoading, refetch } = useApi(() => api.listWithdrawals(tab), `wd:${tab}`);
 
   return (
     <>
       <AdminPageHeader
         title="Withdrawals"
-        description={data ? `${data.pending.count} pending · ${formatINR(data.pending.total)} to pay` : "Player withdrawal requests."}
+        description={data ? `${data.pending.count} pending · ${formatINR(data.pending.total)} to pay` : isApp ? "Withdrawal requests from the mobile app." : "Player withdrawal requests."}
       />
       <Tabs
         label="Withdrawal status"

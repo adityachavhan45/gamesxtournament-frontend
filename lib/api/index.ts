@@ -13,4 +13,4 @@ export { ApiError } from "./db";
 export type { MyRegistration } from "./user";
 export type { MyTournamentEntry } from "./tournaments";
 export type { WalletState } from "./wallet";
-export type { AdminAccount, AdminPlayer, AdminRegistrationRow, AdminWithdrawal, PlayerWallet, PrizePayoutReport, ResultInput, WalletAdjustInput } from "./admin";
+export type { AdminAccount, AdminChannelApi, AdminPlayer, AdminRegistrationRow, AdminWithdrawal, PlayerWallet, PrizePayoutReport, ResultInput, UpiDeposit, UpiDepositStatus, WalletAdjustInput } from "./admin";
