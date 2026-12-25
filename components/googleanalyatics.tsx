@@ -6,7 +6,7 @@ const GoogleAnalytics = () => {
   return (
     <>
       <Script
-        src="https://www.googletagmanager.com/gtag/js?id=G-TZMS8PG7"
+        src="https://www.googletagmanager.com/gtag/js?id=GTM-TZMS8PG7"
         strategy="afterInteractive"
       />
 
@@ -19,7 +19,7 @@ const GoogleAnalytics = () => {
           }
 
           gtag('js', new Date());
-          gtag('config', 'G-TZMS8PG7');
+          gtag('config', 'GTM-TZMS8PG7');
         `}
       </Script>
     </>
