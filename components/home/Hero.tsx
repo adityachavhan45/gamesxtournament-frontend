@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight, CalendarDays, Gamepad2, Ticket, Trophy, Users } from "lucide-react";
 import { tournamentsApi } from "@/lib/api";
 import { useApi } from "@/hooks/useApi";
+import { cacheKeys, UPCOMING_FILTERS } from "@/lib/api/cacheKeys";
 import { useGames } from "@/hooks/useGames";
 import { formatINR, formatIST, teamSizeLabel } from "@/lib/format";
 import { LinkButton } from "@/components/ui/Button";
@@ -158,7 +159,7 @@ function QuickFacts({ upcoming }: { upcoming: Tournament[] }) {
 }
 
 export function Hero() {
-  const { data, initialLoading } = useApi(() => tournamentsApi.list({ status: "upcoming", sort: "start" }), "hero-next");
+  const { data, initialLoading } = useApi(() => tournamentsApi.list(UPCOMING_FILTERS), "hero-next", { cacheKey: cacheKeys.tournaments(UPCOMING_FILTERS) });
   const upcoming = data ?? [];
   const next = upcoming[0];
 

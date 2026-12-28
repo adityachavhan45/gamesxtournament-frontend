@@ -128,7 +128,7 @@ export function LeaderboardSkeleton() {
 /** `initial`: the tournament fetched on the server, so the first HTML has the heading and details (SEO). */
 export function Leaderboard({ params, initial }: { params: Promise<{ id: string }>; initial?: Tournament | null }) {
   const { id } = use(params);
-  const live = useLiveTournament(id);
+  const live = useLiveTournament(id, { initial });
   const { results, isLive, loading, lastUpdated } = live;
   const t = loading ? (initial ?? null) : live.tournament;
 

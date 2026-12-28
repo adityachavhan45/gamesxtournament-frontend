@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight, Gamepad2 } from "lucide-react";
 import { gamesApi } from "@/lib/api";
 import { useApi } from "@/hooks/useApi";
+import { cacheKeys } from "@/lib/api/cacheKeys";
 import { useGames } from "@/hooks/useGames";
 import { GAME_TILE_ROW, PLATFORM_LABEL } from "@/lib/format";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -14,7 +15,7 @@ import { gamePath } from "@/lib/paths";
 
 export function GameSelector() {
   const { activeGames, loading } = useGames();
-  const counts = useApi(() => gamesApi.tournamentCounts(), "game-counts");
+  const counts = useApi(() => gamesApi.tournamentCounts(), "game-counts", { cacheKey: cacheKeys.gameCounts() });
 
   if (loading) {
     return (

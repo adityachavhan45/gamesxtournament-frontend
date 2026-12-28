@@ -5,6 +5,7 @@ import { getGameForSeo } from "@/lib/server/seoData";
 import { gameJsonLd, gameMetadata } from "@/lib/server/seoMeta";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { GameDetail, GameDetailSkeleton } from "@/components/game/GameDetail";
+import { GameTournamentsSeed } from "@/components/layout/PageSeeds";
 
 /** The URL segment is the game's SEO slug (its id also works for old links). */
 type Props = { params: Promise<{ id: string }> };
@@ -25,7 +26,9 @@ async function GameContent({ params }: Props) {
   return (
     <>
       {game && game.active && !game.seo?.noindex && <JsonLd data={gameJsonLd(game)} />}
-      <GameDetail params={params} initial={game} />
+      <GameTournamentsSeed gameId={game?.active ? game.id : null}>
+        <GameDetail params={params} initial={game} />
+      </GameTournamentsSeed>
     </>
   );
 }

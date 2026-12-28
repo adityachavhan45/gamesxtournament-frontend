@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, FileText } from "lucide-react";
 import { postsApi } from "@/lib/api";
 import { useApi } from "@/hooks/useApi";
+import { cacheKeys, POSTS_PAGE_SIZE } from "@/lib/api/cacheKeys";
 import { cn } from "@/lib/format";
 import type { PostType } from "@/lib/types";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -12,7 +13,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { PostCard, PostCardSkeleton } from "./PostCard";
 
 /** Odd on purpose: page 1 shows the newest post as "featured", leaving an even number for the 2-column grid. */
-const PAGE_SIZE = 7;
+const PAGE_SIZE = POSTS_PAGE_SIZE;
 
 function hrefWith(pathname: string, params: URLSearchParams, changes: Record<string, string | null>) {
   const next = new URLSearchParams(params.toString());
@@ -43,9 +44,9 @@ export function PostsIndex({ type }: { type: PostType }) {
   const category = params.get("category") ?? undefined;
   const page = Math.max(1, Number(params.get("page")) || 1);
 
-  const cats = useApi(() => postsApi.categories(type), `cats:${type}`);
-  const featured = useApi(() => postsApi.latest(type, 1), `featured:${type}`);
-  const list = useApi(() => postsApi.list({ type, category, page, pageSize: PAGE_SIZE }), `${type}:${category}:${page}`);
+  const cats = useApi(() => postsApi.categories(type), `cats:${type}`, { cacheKey: cacheKeys.postCategories(type) });
+  const featured = useApi(() => postsApi.latest(type, 1), `featured:${type}`, { cacheKey: cacheKeys.latestPosts(type, 1) });
+  const list = useApi(() => postsApi.list({ type, category, page, pageSize: PAGE_SIZE }), `${type}:${category}:${page}`, { cacheKey: cacheKeys.postList(type, category, page, PAGE_SIZE) });
 
   const showFeatured = page === 1 && !category && !!featured.data?.[0];
   const featuredId = showFeatured ? featured.data![0].id : null;

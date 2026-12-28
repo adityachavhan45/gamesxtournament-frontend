@@ -4,11 +4,12 @@ import { useRef } from "react";
 import { CalendarClock, ChevronLeft, ChevronRight } from "lucide-react";
 import { tournamentsApi } from "@/lib/api";
 import { useApi } from "@/hooks/useApi";
+import { cacheKeys, UPCOMING_FILTERS } from "@/lib/api/cacheKeys";
 import { TournamentCard, TournamentCardSkeleton } from "@/components/tournament/TournamentCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 
 export function UpcomingCarousel() {
-  const { data, initialLoading } = useApi(() => tournamentsApi.list({ status: "upcoming", sort: "start" }), "upcoming");
+  const { data, initialLoading } = useApi(() => tournamentsApi.list(UPCOMING_FILTERS), "upcoming", { cacheKey: cacheKeys.tournaments(UPCOMING_FILTERS) });
   const track = useRef<HTMLUListElement>(null);
 
   function scroll(dir: 1 | -1) {

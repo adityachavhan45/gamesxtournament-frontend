@@ -3,19 +3,15 @@
 import { Radio } from "lucide-react";
 import { tournamentsApi } from "@/lib/api";
 import { useApi } from "@/hooks/useApi";
-import { TournamentCard, TournamentGridSkeleton } from "@/components/tournament/TournamentCard";
+import { cacheKeys, LIVE_FILTERS } from "@/lib/api/cacheKeys";
+import { TournamentGridSkeleton } from "@/components/tournament/TournamentCard";
+import { TournamentsByGame } from "@/components/tournament/TournamentsByGame";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { CARD_ROW } from "@/lib/format";
 
+/** Live tournaments, one row per game (the game added first on top). */
 export function LiveNow() {
-  const { data, initialLoading } = useApi(() => tournamentsApi.list({ status: "live" }), "live");
+  const { data, initialLoading } = useApi(() => tournamentsApi.list(LIVE_FILTERS), "live", { cacheKey: cacheKeys.tournaments(LIVE_FILTERS) });
   if (initialLoading) return <TournamentGridSkeleton count={2} />;
   if (!data?.length) return <EmptyState icon={<Radio className="size-6" />} title="No matches live right now" description="Check upcoming tournaments and grab a slot." />;
-  return (
-    <div className={CARD_ROW}>
-      {data.map((t) => (
-        <TournamentCard key={t.id} tournament={t} />
-      ))}
-    </div>
-  );
+  return <TournamentsByGame tournaments={data} />;
 }

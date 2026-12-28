@@ -51,8 +51,9 @@ export async function getResults(id: string): Promise<Result[]> {
 
 /** Current tournament + results, polled by useLiveTournament. */
 export async function getLiveSnapshot(id: string): Promise<{ tournament: Tournament | null; results: Result[] }> {
-  const tournament = await getById(id);
-  return { tournament, results: tournament ? await getResults(id) : [] };
+  // Both at once instead of one after the other (results are [] when the tournament doesn't exist).
+  const [tournament, results] = await Promise.all([getById(id), getResults(id)]);
+  return { tournament, results: tournament ? results : [] };
 }
 
 /** Public platform totals for the home page. */

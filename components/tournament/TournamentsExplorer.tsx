@@ -5,6 +5,7 @@ import { useTransition } from "react";
 import { SearchX, X } from "lucide-react";
 import { tournamentsApi } from "@/lib/api";
 import { useApi } from "@/hooks/useApi";
+import { cacheKeys } from "@/lib/api/cacheKeys";
 import type { TournamentFilters, TournamentStatus } from "@/lib/types";
 import { useGames } from "@/hooks/useGames";
 import { CARD_ROW, teamSizeLabel } from "@/lib/format";
@@ -12,6 +13,7 @@ import { Select } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { TournamentCard, TournamentGridSkeleton } from "./TournamentCard";
+import { TournamentsByGame } from "./TournamentsByGame";
 
 const STATUSES: TournamentStatus[] = ["upcoming", "live", "completed", "cancelled"];
 
@@ -37,7 +39,7 @@ export function TournamentsExplorer() {
   const selected = games.find((g) => g.id === filters.game);
   const teamSizes = selected ? selected.teamSizes : [...new Set(games.flatMap((g) => g.teamSizes))].sort((a, b) => a - b);
   const key = JSON.stringify(filters);
-  const { data, initialLoading, loading } = useApi(() => tournamentsApi.list(filters), key);
+  const { data, initialLoading, loading } = useApi(() => tournamentsApi.list(filters), key, { cacheKey: cacheKeys.tournaments(filters) });
 
   function update(name: "game" | "size" | "status" | "price" | "sort", value: string) {
     const next = new URLSearchParams(params.toString());
@@ -78,12 +80,15 @@ export function TournamentsExplorer() {
           description="Try a different game or mode, or clear the filters."
           action={hasFilters ? <Button variant="outline" onClick={() => router.replace(pathname, { scroll: false })}>Clear filters</Button> : undefined}
         />
-      ) : (
+      ) : filters.game ? (
         <div className={`${CARD_ROW} transition-opacity ${loading ? "opacity-60" : ""}`}>
           {data.map((t, i) => (
             <TournamentCard key={t.id} tournament={t} eager={i < 3} priority={i === 0} />
           ))}
         </div>
+      ) : (
+        // All games: one row per game, the game added first on top.
+        <TournamentsByGame tournaments={data} eagerFirst heading="h2" className={`transition-opacity ${loading ? "opacity-60" : ""}`} />
       )}
     </div>
   );

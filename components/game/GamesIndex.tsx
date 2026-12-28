@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight, Gamepad2 } from "lucide-react";
 import { gamesApi } from "@/lib/api";
 import { useApi } from "@/hooks/useApi";
+import { cacheKeys } from "@/lib/api/cacheKeys";
 import { useGames } from "@/hooks/useGames";
 import { CARD_ROW, PLATFORM_LABEL, teamSizeLabel } from "@/lib/format";
 import { gameImage } from "@/lib/images";
@@ -29,7 +30,7 @@ export function GamesIndexSkeleton() {
 /** Every active game as a card; each opens /games/<id>. */
 export function GamesIndex() {
   const { activeGames, loading, error, retry } = useGames();
-  const counts = useApi(() => gamesApi.tournamentCounts(), "game-counts");
+  const counts = useApi(() => gamesApi.tournamentCounts(), "game-counts", { cacheKey: cacheKeys.gameCounts() });
 
   if (loading) return <GamesIndexSkeleton />;
   if (error)

@@ -7,6 +7,12 @@ import { TournamentGridSkeleton } from "@/components/tournament/TournamentCard";
 import { staticMetadata, staticPageJsonLd } from "@/lib/seo/staticPage";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { ListingIntro } from "@/components/seo/ListingIntro";
+import { ApiSeed } from "@/components/layout/ApiSeed";
+import { cacheKeys, DEFAULT_EXPLORER_FILTERS } from "@/lib/api/cacheKeys";
+import type { SeedSpec } from "@/lib/server/apiSeed";
+
+/** The unfiltered list, sent with the page (skipped automatically when it is very large). */
+const SEED: readonly SeedSpec[] = [[cacheKeys.tournaments(DEFAULT_EXPLORER_FILTERS), "tournaments"]];
 
 export const metadata: Metadata = staticMetadata({
   title: "Upcoming & Live Esports Tournaments",
@@ -28,9 +34,11 @@ export default function TournamentsPage() {
       <JsonLd data={JSON_LD} />
       <PageHero image={IMAGES.tournaments} eyebrow="Daily lobbies" title="Esports Tournaments" description="Upcoming and live custom-room lobbies for every game we host. Filter by game, team size and entry fee. All times in IST." />
       <div className="mx-auto max-w-6xl px-4 py-8">
-        <Suspense fallback={<TournamentGridSkeleton />}>
-          <TournamentsExplorer />
-        </Suspense>
+        <ApiSeed specs={SEED}>
+          <Suspense fallback={<TournamentGridSkeleton />}>
+            <TournamentsExplorer />
+          </Suspense>
+        </ApiSeed>
         <ListingIntro kind="tournaments" />
       </div>
     </>

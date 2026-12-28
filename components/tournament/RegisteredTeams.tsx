@@ -3,11 +3,12 @@
 import { Users } from "lucide-react";
 import { tournamentsApi } from "@/lib/api";
 import { useApi } from "@/hooks/useApi";
+import { cacheKeys } from "@/lib/api/cacheKeys";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonList } from "@/components/ui/Skeleton";
 
 export function RegisteredTeams({ tournamentId, refreshKey }: { tournamentId: string; refreshKey: number }) {
-  const { data, initialLoading } = useApi(() => tournamentsApi.getRegisteredTeams(tournamentId), `${tournamentId}:${refreshKey}`);
+  const { data, initialLoading } = useApi(() => tournamentsApi.getRegisteredTeams(tournamentId), `${tournamentId}:${refreshKey}`, { cacheKey: cacheKeys.teams(tournamentId) });
   if (initialLoading) return <SkeletonList count={4} className="space-y-2" itemClassName="h-11" />;
   if (!data?.length) return <EmptyState icon={<Users className="size-6" />} title="No teams yet" description="Be the first to register." />;
   return (

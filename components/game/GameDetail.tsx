@@ -5,6 +5,7 @@ import { use } from "react";
 import { BookOpen, ChevronLeft, Clock, Fingerprint, Gamepad2, MapPin, Monitor, Swords, Users } from "lucide-react";
 import { gamesApi, tournamentsApi } from "@/lib/api";
 import { useApi } from "@/hooks/useApi";
+import { cacheKeys, gameLiveFilters, gameUpcomingFilters } from "@/lib/api/cacheKeys";
 import { CARD_ROW, PLATFORM_LABEL, teamSizeLabel } from "@/lib/format";
 import { gameImage } from "@/lib/images";
 import { cleanRichText, readingMinutes } from "@/lib/richText";
@@ -54,8 +55,8 @@ function Fact({ icon, label, children }: { icon: React.ReactNode; label: string;
 }
 
 function UpcomingForGame({ game }: { game: Game }) {
-  const { data, initialLoading } = useApi(() => tournamentsApi.list({ game: game.id, status: "upcoming", sort: "start" }), `game-upcoming:${game.id}`);
-  const live = useApi(() => tournamentsApi.list({ game: game.id, status: "live" }), `game-live:${game.id}`);
+  const { data, initialLoading } = useApi(() => tournamentsApi.list(gameUpcomingFilters(game.id)), `game-upcoming:${game.id}`, { cacheKey: cacheKeys.tournaments(gameUpcomingFilters(game.id)) });
+  const live = useApi(() => tournamentsApi.list(gameLiveFilters(game.id)), `game-live:${game.id}`, { cacheKey: cacheKeys.tournaments(gameLiveFilters(game.id)) });
   const items = [...(live.data ?? []), ...(data ?? [])].slice(0, 6);
 
   return (
@@ -88,7 +89,7 @@ function UpcomingForGame({ game }: { game: Game }) {
 /** `initial`: the game fetched on the server, so the first HTML already has the real content (SEO); the client refreshes it. */
 export function GameDetail({ params, initial }: { params: Promise<{ id: string }>; initial?: Game | null }) {
   const { id } = use(params);
-  const api = useApi(() => gamesApi.getById(id), `game:${id}`);
+  const api = useApi(() => gamesApi.getById(id), `game:${id}`, { cacheKey: cacheKeys.game(id) });
   const { error, refetch } = api;
   const game = api.data !== undefined ? api.data : (initial ?? undefined);
 

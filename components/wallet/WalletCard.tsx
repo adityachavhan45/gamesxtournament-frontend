@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Banknote, Plus, Wallet } from "lucide-react";
 import { walletApi, type WalletState } from "@/lib/api";
 import { useApi } from "@/hooks/useApi";
+import { useAuth } from "@/lib/auth";
 import { useResetOnHide } from "@/hooks/useResetOnHide";
 import { useAddMoney } from "@/hooks/useAddMoney";
 import { formatINR, formatIST } from "@/lib/format";
@@ -50,7 +51,8 @@ function WithdrawalRow({ w, onCancel }: { w: Withdrawal; onCancel: (id: string) 
  */
 export function WalletCard({ showHistory = true, className, onChange }: { showHistory?: boolean; className?: string; /** After money is added / a withdrawal changes. */ onChange?: () => void }) {
   const toast = useToast();
-  const { data, initialLoading, setData, error } = useApi(() => walletApi.get(), "wallet");
+  const { user } = useAuth();
+  const { data, initialLoading, setData, error } = useApi(() => walletApi.get(), "wallet", { cacheKey: user ? `wallet:${user.id}` : undefined });
   const [modal, setModal] = useState<"add" | "withdraw" | null>(null);
   const [historyKey, setHistoryKey] = useState(0);
   const { addMoney, paying } = useAddMoney();

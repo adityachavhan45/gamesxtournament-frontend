@@ -36,6 +36,8 @@ export interface Game {
   /** Public URL: /games/<slug>. */
   slug?: string;
   seo?: SeoFields;
+  /** When the game was added (from the backend). Tournaments grouped by game list the oldest game first. */
+  createdAt?: string;
   updatedAt?: string;
 }
 export type TournamentStatus = "upcoming" | "live" | "completed" | "cancelled";

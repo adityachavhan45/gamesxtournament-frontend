@@ -2,6 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 import { gamesApi } from "@/lib/api";
+import { cacheKeys } from "@/lib/api/cacheKeys";
+import { useSeed } from "./useApi";
 import type { Game } from "@/lib/types";
 
 /** Shared, cached list of all games (incl. inactive) so labels resolve everywhere. */
@@ -51,7 +53,10 @@ export function invalidateGames() {
 }
 
 export function useGames() {
-  const { games, failed } = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const { games: loaded, failed } = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  // Until the browser's own request returns, use the list the server sent with the page (if any).
+  const seeded = useSeed<Game[]>(cacheKeys.games(true));
+  const games = loaded ?? seeded ?? null;
   const all = games ?? [];
   return {
     loading: games === null && !failed,

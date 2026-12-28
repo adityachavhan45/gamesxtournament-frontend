@@ -21,7 +21,7 @@ export function Dashboard() {
   const { user } = useAuth();
   const [tab, setTab] = useState<Tab>("upcoming");
   const [txKey, setTxKey] = useState(0);
-  const { data, initialLoading } = useApi(() => userApi.myRegistrations(), `mine:${user?.id}`);
+  const { data, initialLoading } = useApi(() => userApi.myRegistrations(), `mine:${user?.id}`, { cacheKey: user ? `mine:${user.id}` : undefined });
 
   const groups = {
     upcoming: data?.filter((d) => d.tournament.status === "upcoming") ?? [],

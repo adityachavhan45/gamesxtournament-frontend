@@ -5,6 +5,7 @@ import { getPostForSeo } from "@/lib/server/seoData";
 import { postJsonLd, postMetadata } from "@/lib/server/seoMeta";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { PostDetail, PostDetailSkeleton } from "@/components/blog/PostDetail";
+import { PostSeed } from "@/components/layout/PageSeeds";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -28,7 +29,9 @@ export default function NewsPostPage({ params }: Props) {
   return (
     <Suspense fallback={<PostDetailSkeleton />}>
       <PostStructuredData params={params} />
-      <PostDetail type="news" params={params} />
+      <PostSeed type="news" params={params}>
+        <PostDetail type="news" params={params} />
+      </PostSeed>
     </Suspense>
   );
 }

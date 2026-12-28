@@ -93,3 +93,25 @@ Steps:
 - Payment QRs: a super admin adds QR images with a fixed amount. Many per amount, one active per amount (activating one switches off the others). The app shows the active amounts, the player pays and sends the UTR, an admin approves. Amount and image can't be edited; delete and add again.
 - App tournaments have no public web page, so the form hides the SEO fields and Manage hides the public links.
 - Deploy order: database backup, backend, website, app.
+
+## Faster data loading (2026-12-29)
+- Frontend only: no backend, database, query or SEO (metadata, JSON-LD, sitemaps) changes.
+- Public pages get their first data from the Next.js server with the page (`components/layout/ApiSeed.tsx`, `lib/server/apiSeed.ts`, "use cache" + cacheLife "minutes"); the browser then refreshes it from /api as before. Responses over 200k chars are not sent (the browser loads those itself).
+  - Every page (SiteShell): games list. Home: upcoming, live, stats, game counts, latest news. /tournaments: unfiltered list. /games: counts. /blog, /news: first page, categories, featured. Article pages: post + related. Game pages: the game's upcoming/live tournaments. Leaderboard: results (`components/layout/PageSeeds.tsx`).
+- `hooks/useApi.ts`: optional `cacheKey` (keys in `lib/api/cacheKeys.ts` = API paths). Shared in-tab cache (instant on revisit), server-sent first data, identical concurrent requests sent once. Without `cacheKey` it behaves as before (admin pages untouched).
+- `lib/api/http.ts`: identical GETs running at the same time share one request.
+- `useLiveTournament`: tournament + results fetched in parallel; next poll starts only after the previous one ends; pauses while the tab is hidden and refreshes when shown.
+- Wallet/dashboard cache keys include the player id (never shown to another account).
+- Checked: tsc, lint, build pass; title/meta/canonical/JSON-LD identical to live on /, /blog, /news, game, tournament and leaderboard pages.
+
+## Faster backend reads + dashboard (2026-12-29)
+- No schema or data changes; only how often/in what order the same reads run.
+- `refreshStatuses()` (backend/src/db/tournaments.js): same UPDATE, at most once per 5 s, concurrent callers share one run. Joining still checks the start time itself.
+- `/api/me/registrations`: 3 queries in all (registrations, `findRows` IN, `resultsFor` IN) instead of 2 per tournament; each item now also has `result` (my row of that tournament's results or null). Website uses it (falls back to per-tournament requests on an older backend); the mobile app ignores the new field.
+- `publicStats`, wallet `summary` and the app wallet state run their independent reads with Promise.all. Pool connectionLimit 10 → 20.
+- `useLiveTournament`: every 5 s when live or starting within 30 min, 15 s for later upcoming ones, 30 s once completed/cancelled.
+- Checked: backend logic against a fake pool (results, counts, wallet numbers unchanged), node --check, tsc, lint, build; tournament page polls with no console errors.
+
+## Tournaments grouped by game (2026-12-29)
+- Home "Live now" and /tournaments (when "All games" is selected) show one row per game, with the game's name above it (`components/tournament/TournamentsByGame.tsx`). Rows follow the order the games were added (oldest first); order inside a row is unchanged. With a game filter, /tournaments shows the plain grid as before. Home "Upcoming" is unchanged (owner's choice).
+- Backend `toGame` now also returns `createdAt` (games.created_at). Until that backend is deployed, rows fall back to the games list order (by name).

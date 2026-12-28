@@ -19,9 +19,11 @@ export interface MyRegistration {
 }
 
 export async function myRegistrations(): Promise<MyRegistration[]> {
-  const { registrations } = await api<{ registrations: { registration: Registration; tournament: Tournament }[] }>("/me/registrations");
+  const { registrations } = await api<{ registrations: { registration: Registration; tournament: Tournament; result?: Result | null }[] }>("/me/registrations");
   const rows = await Promise.all(
-    registrations.map(async ({ registration, tournament }) => {
+    registrations.map(async ({ registration, tournament, result }) => {
+      // The backend sends my result with each registration; older backends don't, so ask per tournament then.
+      if (result !== undefined) return { registration, tournament, result };
       const done = tournament.status === "completed";
       const results = done ? await tournamentsApi.getResults(tournament.id) : [];
       return { registration, tournament, result: results.find((r) => r.teamName === registration.teamName) ?? null };

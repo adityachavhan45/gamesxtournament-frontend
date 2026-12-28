@@ -12,6 +12,18 @@ import { TrustSection } from "@/components/home/TrustSection";
 import { LiveBadge } from "@/components/ui/Badge";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { faqJsonLd, howToJsonLd, staticMetadata, staticPageJsonLd } from "@/lib/seo/staticPage";
+import { ApiSeed } from "@/components/layout/ApiSeed";
+import { cacheKeys, LATEST_NEWS_COUNT, LIVE_FILTERS, UPCOMING_FILTERS } from "@/lib/api/cacheKeys";
+import type { SeedSpec } from "@/lib/server/apiSeed";
+
+/** Data the home page sections show, sent with the page (the browser refreshes it right after). */
+const HOME_SEED: readonly SeedSpec[] = [
+  [cacheKeys.tournaments(UPCOMING_FILTERS), "tournaments"],
+  [cacheKeys.tournaments(LIVE_FILTERS), "tournaments"],
+  [cacheKeys.stats(), "stats"],
+  [cacheKeys.gameCounts(), "counts"],
+  [cacheKeys.latestPosts("news", LATEST_NEWS_COUNT), "posts"],
+];
 
 export const metadata: Metadata = staticMetadata({
   absoluteTitle: "GamesX Tournaments: Daily BGMI & Free Fire MAX Tournaments",
@@ -33,7 +45,7 @@ const JSON_LD = staticPageJsonLd({
 
 export default function HomePage() {
   return (
-    <>
+    <ApiSeed specs={HOME_SEED}>
       <JsonLd data={JSON_LD} />
       <Hero />
       <StatsStrip />
@@ -66,6 +78,6 @@ export default function HomePage() {
       <Section id="faq" title="Frequently asked questions">
         <Faq />
       </Section>
-    </>
+    </ApiSeed>
   );
 }

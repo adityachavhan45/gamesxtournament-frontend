@@ -6,6 +6,7 @@ import { ChevronLeft } from "lucide-react";
 import { postsApi } from "@/lib/api";
 import { SITE_URL } from "@/lib/api/seo";
 import { useApi } from "@/hooks/useApi";
+import { cacheKeys, RELATED_COUNT } from "@/lib/api/cacheKeys";
 import { CARD_ROW, formatDateIST } from "@/lib/format";
 import { postPath } from "@/lib/paths";
 import { cleanRichText } from "@/lib/richText";
@@ -34,7 +35,7 @@ export function PostDetailSkeleton() {
 }
 
 function Related({ post }: { post: Pick<Post, "type" | "slug"> }) {
-  const { data, initialLoading } = useApi(() => postsApi.related(post, 3), `related:${post.type}:${post.slug}`);
+  const { data, initialLoading } = useApi(() => postsApi.related(post, RELATED_COUNT), `related:${post.type}:${post.slug}`, { cacheKey: cacheKeys.relatedPosts(post.type, post.slug, RELATED_COUNT) });
   if (initialLoading) {
     return (
       <div className={CARD_ROW}>
@@ -56,7 +57,7 @@ function Related({ post }: { post: Pick<Post, "type" | "slug"> }) {
 
 export function PostDetail({ type, params }: { type: PostType; params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
-  const { data: post, initialLoading } = useApi(() => postsApi.getBySlug(type, slug), `${type}:${slug}`);
+  const { data: post, initialLoading } = useApi(() => postsApi.getBySlug(type, slug), `${type}:${slug}`, { cacheKey: cacheKeys.post(type, slug) });
 
   if (initialLoading) return <PostDetailSkeleton />;
   if (!post) {

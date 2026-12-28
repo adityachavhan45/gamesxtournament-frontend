@@ -2,6 +2,7 @@
 
 import { tournamentsApi } from "@/lib/api";
 import { useApi } from "@/hooks/useApi";
+import { cacheKeys } from "@/lib/api/cacheKeys";
 import { formatNumber } from "@/lib/format";
 import { Skeleton } from "@/components/ui/Skeleton";
 
@@ -12,7 +13,7 @@ function compactINR(n: number) {
 }
 
 export function StatsStrip() {
-  const { data } = useApi(() => tournamentsApi.publicStats(), "public-stats");
+  const { data } = useApi(() => tournamentsApi.publicStats(), "public-stats", { cacheKey: cacheKeys.stats() });
   // Real numbers only, and only once they're big enough to mean something, "0+ players" hurts more than it helps.
   const items = data
     ? [

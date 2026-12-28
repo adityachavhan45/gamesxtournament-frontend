@@ -5,6 +5,23 @@ import { ApiError } from "./db";
  * Admin routes are authorised by the httpOnly admin cookie, which the browser sends automatically.
  */
 export async function api<T>(path: string, init: Omit<RequestInit, "body"> & { json?: unknown } = {}): Promise<T> {
+  // Identical GETs running at the same time (e.g. two components asking for the same list) share one request.
+  const shareable = init.json === undefined && (!init.method || init.method.toUpperCase() === "GET") && !init.signal && !init.headers;
+  if (!shareable) return send<T>(path, init);
+  const running = inflightGets.get(path);
+  if (running) return running as Promise<T>;
+  const request = send<T>(path, init);
+  inflightGets.set(path, request);
+  const clear = () => {
+    if (inflightGets.get(path) === request) inflightGets.delete(path);
+  };
+  request.then(clear, clear);
+  return request;
+}
+
+const inflightGets = new Map<string, Promise<unknown>>();
+
+async function send<T>(path: string, init: Omit<RequestInit, "body"> & { json?: unknown }): Promise<T> {
   const { json, headers, ...rest } = init;
   let res: Response;
   try {
