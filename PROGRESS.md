@@ -119,3 +119,4 @@ Steps:
 ## Deploy crash + dimmed cards (2026-12-29)
 - "(0 , t.f) is not a function" on opening a tournament: a tab still running the previous build's JS after a deploy (the live build has no such call). `hooks/useReloadOnce.ts` + `app/error.tsx` / `app/global-error.tsx`: a browser-side error reloads the page once (sessionStorage stamp, at most once per 30 s) and shows a loader meanwhile; a repeat shows the error screen as before.
 - Lists were dimmed (opacity-60) on every visit while the background refresh ran. `useApi` now returns `switching` (showing a previous key's data while a new key loads for the first time); TournamentsExplorer and PostsIndex dim only then.
+- Home "Upcoming" is now grouped too (owner asked): one carousel row per game in `components/home/UpcomingCarousel.tsx` (uses `groupByGame`); arrows show only when a row has more cards than fit.
