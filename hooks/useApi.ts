@@ -115,11 +115,16 @@ export function useApi<T>(fetcher: () => Promise<T>, key: string, { cacheKey }: 
   // Newest first: the shared cache (every fetch for this key lands there), then the server-sent data,
   // then this component's own last result (keeps the previous list visible while new filters load).
   const data = entry !== undefined ? (entry.data as T) : seed !== undefined ? seed : state.data;
+  // Showing another key's data (e.g. the previous filters' list) while this one loads for the first time.
+  // A background refresh of data already known for this key doesn't count, so the page isn't dimmed on every visit.
+  const switching = loading && entry === undefined && seed === undefined && data !== undefined;
 
   return {
     data,
     error: state.error,
     loading,
+    /** true while the data shown belongs to a previous key (dim it); false during a background refresh */
+    switching,
     /** true only on the very first load (keeps stale data visible on refetch) */
     initialLoading: loading && data === undefined,
     refetch,

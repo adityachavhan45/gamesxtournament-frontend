@@ -115,3 +115,7 @@ Steps:
 ## Tournaments grouped by game (2026-12-29)
 - Home "Live now" and /tournaments (when "All games" is selected) show one row per game, with the game's name above it (`components/tournament/TournamentsByGame.tsx`). Rows follow the order the games were added (oldest first); order inside a row is unchanged. With a game filter, /tournaments shows the plain grid as before. Home "Upcoming" is unchanged (owner's choice).
 - Backend `toGame` now also returns `createdAt` (games.created_at). Until that backend is deployed, rows fall back to the games list order (by name).
+
+## Deploy crash + dimmed cards (2026-12-29)
+- "(0 , t.f) is not a function" on opening a tournament: a tab still running the previous build's JS after a deploy (the live build has no such call). `hooks/useReloadOnce.ts` + `app/error.tsx` / `app/global-error.tsx`: a browser-side error reloads the page once (sessionStorage stamp, at most once per 30 s) and shows a loader meanwhile; a repeat shows the error screen as before.
+- Lists were dimmed (opacity-60) on every visit while the background refresh ran. `useApi` now returns `switching` (showing a previous key's data while a new key loads for the first time); TournamentsExplorer and PostsIndex dim only then.

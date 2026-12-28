@@ -39,7 +39,7 @@ export function TournamentsExplorer() {
   const selected = games.find((g) => g.id === filters.game);
   const teamSizes = selected ? selected.teamSizes : [...new Set(games.flatMap((g) => g.teamSizes))].sort((a, b) => a - b);
   const key = JSON.stringify(filters);
-  const { data, initialLoading, loading } = useApi(() => tournamentsApi.list(filters), key, { cacheKey: cacheKeys.tournaments(filters) });
+  const { data, initialLoading, switching } = useApi(() => tournamentsApi.list(filters), key, { cacheKey: cacheKeys.tournaments(filters) });
 
   function update(name: "game" | "size" | "status" | "price" | "sort", value: string) {
     const next = new URLSearchParams(params.toString());
@@ -81,14 +81,14 @@ export function TournamentsExplorer() {
           action={hasFilters ? <Button variant="outline" onClick={() => router.replace(pathname, { scroll: false })}>Clear filters</Button> : undefined}
         />
       ) : filters.game ? (
-        <div className={`${CARD_ROW} transition-opacity ${loading ? "opacity-60" : ""}`}>
+        <div className={`${CARD_ROW} transition-opacity ${switching ? "opacity-60" : ""}`}>
           {data.map((t, i) => (
             <TournamentCard key={t.id} tournament={t} eager={i < 3} priority={i === 0} />
           ))}
         </div>
       ) : (
         // All games: one row per game, the game added first on top.
-        <TournamentsByGame tournaments={data} eagerFirst heading="h2" className={`transition-opacity ${loading ? "opacity-60" : ""}`} />
+        <TournamentsByGame tournaments={data} eagerFirst heading="h2" className={`transition-opacity ${switching ? "opacity-60" : ""}`} />
       )}
     </div>
   );

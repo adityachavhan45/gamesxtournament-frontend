@@ -1,9 +1,17 @@
 "use client";
 
-import { AlertOctagon } from "lucide-react";
+import { AlertOctagon, Loader2 } from "lucide-react";
 import { Button, LinkButton } from "@/components/ui/Button";
+import { useReloadOnce } from "@/hooks/useReloadOnce";
 
 export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  // A tab left open across a deploy can crash on the old code: reload once to get the new build.
+  if (useReloadOnce(error))
+    return (
+      <section className="flex flex-1 items-center justify-center py-24" aria-busy="true">
+        <Loader2 className="size-8 animate-spin text-muted" aria-label="Loading" />
+      </section>
+    );
   return (
     <section className="mx-auto flex max-w-lg flex-1 flex-col items-center px-4 py-24 text-center" role="alert">
       <AlertOctagon className="size-14 text-danger" aria-hidden />

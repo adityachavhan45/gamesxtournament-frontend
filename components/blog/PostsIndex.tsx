@@ -86,7 +86,7 @@ export function PostsIndex({ type }: { type: PostType }) {
             </section>
           )}
           {items.length > 0 && (
-            <div className={cn("grid gap-4 sm:grid-cols-2", list.loading && "opacity-60")}>
+            <div className={cn("grid gap-4 sm:grid-cols-2", list.switching && "opacity-60")}>
               {items.map((p, i) => (
                 <PostCard key={p.id} post={p} eager={!showFeatured && i < 2} priority={!showFeatured && i === 0} />
               ))}
