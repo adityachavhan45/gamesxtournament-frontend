@@ -9,6 +9,7 @@ import { LatestNews } from "@/components/home/LatestNews";
 import { Faq, FAQ } from "@/components/home/Faq";
 import { StatsStrip } from "@/components/home/StatsStrip";
 import { TrustSection } from "@/components/home/TrustSection";
+import { AppBanner } from "@/components/home/AppBanner";
 import { LiveBadge } from "@/components/ui/Badge";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { faqJsonLd, howToJsonLd, staticMetadata, staticPageJsonLd } from "@/lib/seo/staticPage";
@@ -68,6 +69,9 @@ export default function HomePage() {
       </Section>
       <Section id="how" title="How it works">
         <HowItWorks />
+      </Section>
+      <Section id="app" title="Get the app">
+        <AppBanner />
       </Section>
       <Section id="trust" title="How we keep it fair" subtitle="Worth a read before you pay an entry fee.">
         <TrustSection />

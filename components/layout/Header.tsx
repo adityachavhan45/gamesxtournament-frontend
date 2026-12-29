@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, LayoutDashboard, LogOut, Menu, User as UserIcon, X } from "lucide-react";
+import { ChevronDown, Download, LayoutDashboard, LogOut, Menu, User as UserIcon, X } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/format";
 import { LinkButton } from "@/components/ui/Button";
@@ -291,6 +291,10 @@ export function Header() {
           <ActiveDesktopNav />
         </Suspense>
         <div className="flex items-center gap-1 sm:gap-2">
+          <LinkButton href="/download" variant="outline" size="sm" aria-label="Download the Android app" className="gap-1.5 px-2.5 sm:px-3">
+            <Download className="size-4" aria-hidden />
+            <span className="hidden sm:inline">Get App</span>
+          </LinkButton>
           <Suspense fallback={<Skeleton className="h-9 w-24" />}>
             <ActiveAccountArea />
           </Suspense>

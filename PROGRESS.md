@@ -128,3 +128,5 @@ Steps:
 - Backend: `src/lib/r2.js` (SigV4 presigned URLs, no SDK; checked against AWS's published example), `src/services/appReleases.js` (list kept in R2 as `releases.json`, APKs at `apk/gamesxtournament-<version>.apk`, max 20 kept, no DB tables), routes `/api/admin/app/release` (GET for admins; upload-url/publish/delete super admin only) and public `/api/app-release`. Env: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_PUBLIC_URL.
 - Admin: Mobile app → App download (`/admin/dashboard/mobile-app/download`): browser PUTs the APK straight to R2 with progress, then publishes. Each version uploads once (new file name per version, so Cloudflare's cache never serves an old APK).
 - Public: `/download` page (latest version, size, notes, install steps; "coming soon" until the first upload or while the backend lacks the route). Sitemap/nav not changed.
+- Links to /download: header "Get App" button (icon only on mobile), footer Play list and the mobile menu ("Download App").
+- Home page: "Get the app" section (components/home/AppBanner.tsx) after "How it works", button to /download. Home metadata/JSON-LD unchanged.

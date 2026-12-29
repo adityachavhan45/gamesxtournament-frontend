@@ -55,6 +55,7 @@ const PLAY = [
   { href: "/tournaments?status=live", label: "Live now" },
   { href: "/dashboard", label: "My matches" },
   { href: "/register", label: "Create account" },
+  { href: "/download", label: "Download App" },
 ];
 
 function LinkList({ title, links }: { title: string; links: { href: string; label: string }[] }) {

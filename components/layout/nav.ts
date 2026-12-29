@@ -16,6 +16,7 @@ export const MAIN_NAV: NavItem[] = [
 
 export const MORE_NAV: NavItem[] = [
   { href: "/profile", label: "Profile" },
+  { href: "/download", label: "Download App" },
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
   { href: "/fair-play", label: "Fair Play" },
