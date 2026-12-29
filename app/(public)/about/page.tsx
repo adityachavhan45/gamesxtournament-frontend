@@ -4,7 +4,6 @@ import { IMAGES } from "@/lib/images";
 import { Photo } from "@/components/ui/Photo";
 import { Gamepad2, Scale, ShieldCheck, Users } from "lucide-react";
 import { LinkButton } from "@/components/ui/Button";
-import { Edit } from "@/components/legal/LegalLayout";
 import { staticMetadata, staticPageJsonLd } from "@/lib/seo/staticPage";
 import { JsonLd } from "@/components/seo/JsonLd";
 
@@ -42,7 +41,7 @@ export default function AboutPage() {
           payouts so players can focus on the game.
         </p>
         <p>
-          GamesX Tournaments is operated by <Edit>Registered company name</Edit>, <Edit>city, state</Edit>. Participation is open to Indian residents aged 18 and above.
+          Participation is open to Indian residents aged 18 and above.
         </p>
       </div>
       <Photo image={IMAGES.stadium} sizes="(min-width: 1024px) 64rem, 100vw" className="mt-8 aspect-video rounded-xl border border-border sm:aspect-21/9" />

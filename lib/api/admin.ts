@@ -383,3 +383,42 @@ export async function setGameActive(id: string, active: boolean): Promise<Game> 
   const { game } = await api<{ game: Game }>(`/admin/games/${seg(id)}/active`, { method: "PATCH", json: { active } });
   return game;
 }
+
+/* ---------- Mobile app APK (stored in Cloudflare R2) ---------- */
+
+export interface AppRelease {
+  version: string;
+  /** Public download link (the R2 bucket's custom domain). */
+  url: string;
+  size: number;
+  notes: string;
+  publishedAt: string;
+}
+
+export interface AppReleaseState {
+  /** False until the R2 keys are in backend/.env. */
+  configured: boolean;
+  /** Newest first; the first one is what /download serves. */
+  releases: AppRelease[];
+  /** Only a super admin can upload or delete. */
+  canEdit: boolean;
+}
+
+const RELEASE_PATH = "/admin/app/release";
+
+export async function appReleases(): Promise<AppReleaseState> {
+  return api<AppReleaseState>(RELEASE_PATH);
+}
+
+/** A short-lived URL to PUT the APK straight to R2 (the file never goes through our server). */
+export async function appReleaseUploadUrl(input: { version: string; size: number }): Promise<{ uploadUrl: string; contentType: string }> {
+  return api(`${RELEASE_PATH}/upload-url`, { method: "POST", json: input });
+}
+
+export async function publishAppRelease(input: { version: string; notes: string }): Promise<AppReleaseState> {
+  return api<AppReleaseState>(RELEASE_PATH, { method: "POST", json: input });
+}
+
+export async function deleteAppRelease(version: string): Promise<AppReleaseState> {
+  return api<AppReleaseState>(`${RELEASE_PATH}/${seg(version)}`, { method: "DELETE" });
+}

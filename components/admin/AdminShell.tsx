@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useState, type ReactNode } from "react";
-import { ArrowLeft, Banknote, BookOpen, CreditCard, ExternalLink, KeyRound, LogOut, Gamepad2, LayoutDashboard, Menu, Newspaper, ShieldCheck, Smartphone, Swords, Users, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Banknote, BookOpen, CreditCard, Download, ExternalLink, KeyRound, LogOut, Gamepad2, LayoutDashboard, Menu, Newspaper, ShieldCheck, Smartphone, Swords, Users, X, type LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/format";
 import { ADMIN_APP_PATH } from "@/lib/paths";
@@ -41,6 +41,7 @@ const APP_ITEMS: NavItem[] = [
   { href: `${ADMIN_APP_PATH}/players`, label: "Players & funds", icon: Users },
   { href: `${ADMIN_APP_PATH}/payments`, label: "Payments", icon: CreditCard },
   { href: `${ADMIN_APP_PATH}/withdrawals`, label: "Withdrawals", icon: Banknote },
+  { href: `${ADMIN_APP_PATH}/download`, label: "App download", icon: Download },
 ];
 
 const isAppPath = (pathname: string) => pathname === ADMIN_APP_PATH || pathname.startsWith(`${ADMIN_APP_PATH}/`);

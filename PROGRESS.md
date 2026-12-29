@@ -120,3 +120,11 @@ Steps:
 - "(0 , t.f) is not a function" on opening a tournament: a tab still running the previous build's JS after a deploy (the live build has no such call). `hooks/useReloadOnce.ts` + `app/error.tsx` / `app/global-error.tsx`: a browser-side error reloads the page once (sessionStorage stamp, at most once per 30 s) and shows a loader meanwhile; a repeat shows the error screen as before.
 - Lists were dimmed (opacity-60) on every visit while the background refresh ran. `useApi` now returns `switching` (showing a previous key's data while a new key loads for the first time); TournamentsExplorer and PostsIndex dim only then.
 - Home "Upcoming" is now grouped too (owner asked): one carousel row per game in `components/home/UpcomingCarousel.tsx` (uses `groupByGame`); arrows show only when a row has more cards than fit.
+
+## Legal pages cleanup (2026-12-29)
+- Removed every `[EDIT: …]` placeholder (owner's choices): company name, registered address and GSTIN removed; "operated by GamesX Tournaments"; support/grievance email = gamesxtournaments@gmail.com; grievance officer name/address removed; restricted-states line removed; courts = "Courts in India"; Privacy "Retention" section removed; About drops the "operated by … city" sentence. LAST_UPDATED → 29 December 2026. Same changes in the mobile app's legal content.
+
+## App download via Cloudflare R2 (2026-12-29)
+- Backend: `src/lib/r2.js` (SigV4 presigned URLs, no SDK; checked against AWS's published example), `src/services/appReleases.js` (list kept in R2 as `releases.json`, APKs at `apk/gamesxtournament-<version>.apk`, max 20 kept, no DB tables), routes `/api/admin/app/release` (GET for admins; upload-url/publish/delete super admin only) and public `/api/app-release`. Env: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_PUBLIC_URL.
+- Admin: Mobile app → App download (`/admin/dashboard/mobile-app/download`): browser PUTs the APK straight to R2 with progress, then publishes. Each version uploads once (new file name per version, so Cloudflare's cache never serves an old APK).
+- Public: `/download` page (latest version, size, notes, install steps; "coming soon" until the first upload or while the backend lacks the route). Sitemap/nav not changed.
