@@ -18,6 +18,7 @@ export interface PrizePayoutReport {
 
 export interface ResultInput {
   teamName: string;
+  /** 0 = not ranked by the admin. */
   rank: number;
   kills: number;
   placementPoints: number;

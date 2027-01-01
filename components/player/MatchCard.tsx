@@ -43,7 +43,7 @@ export function MatchCard({ item, showRoom = false, showResult = false }: { item
         (result ? (
           <dl className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
             {[
-              ["Rank", `#${result.rank}`],
+              ["Rank", result.rank ? `#${result.rank}` : "-"],
               ["Kills", result.kills],
               t.survivalBased ? ["Points", result.totalPoints] : ["Per kill", formatINR(t.perKillPrize)],
               ["Prize", result.prize ? formatINR(result.prize) : "-"],

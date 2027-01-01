@@ -78,7 +78,8 @@ const resultsSchema = z
     rows: z.array(
       z.object({
         teamName: z.string(),
-        rank: z.number({ message: "Required" }).int("Whole number").min(1, "≥ 1"),
+        // Blank = not ranked: a team only gets a rank when the admin enters one.
+        rank: z.number().int("Whole number").min(1, "≥ 1").optional(),
         kills: z.number({ message: "Required" }).int("Whole number").min(0, "≥ 0"),
         placementPoints: z.number({ message: "Required" }).min(0, "≥ 0"),
         prize: z.number({ message: "Required" }).min(0, "≥ 0"),
@@ -88,6 +89,7 @@ const resultsSchema = z
   .superRefine((v, ctx) => {
     const seen = new Set<number>();
     v.rows.forEach((r, i) => {
+      if (r.rank === undefined) return;
       if (seen.has(r.rank)) ctx.addIssue({ code: "custom", message: "Duplicate rank", path: ["rows", i, "rank"] });
       seen.add(r.rank);
     });
@@ -98,10 +100,10 @@ type ResultsValues = z.infer<typeof resultsSchema>;
 function initialRows(regs: AdminRegistrationRow[], results: Result[], survivalBased: boolean): ResultsValues["rows"] {
   // Kill based only: ranks come from kills on the server and can be shared, so the hidden rank is just the row number.
   if (results.length)
-    return results.map((r, i) => ({ teamName: r.teamName, rank: survivalBased ? r.rank : i + 1, kills: r.kills, placementPoints: r.placementPoints, prize: survivalBased ? r.prize - r.killPrize : 0 }));
+    return results.map((r, i) => ({ teamName: r.teamName, rank: survivalBased ? r.rank || undefined : i + 1, kills: r.kills, placementPoints: r.placementPoints, prize: survivalBased ? r.prize - r.killPrize : 0 }));
   return regs
     .filter((r) => r.paymentStatus === "paid")
-    .map((r, i) => ({ teamName: r.teamName, rank: i + 1, kills: 0, placementPoints: 0, prize: 0 }));
+    .map((r, i) => ({ teamName: r.teamName, rank: survivalBased ? undefined : i + 1, kills: 0, placementPoints: 0, prize: 0 }));
 }
 
 function ResultsEntry({ tournament, regs, results, onSaved }: { tournament: Tournament; regs: AdminRegistrationRow[]; results: Result[]; onSaved: () => void }) {
@@ -119,7 +121,10 @@ function ResultsEntry({ tournament, regs, results, onSaved }: { tournament: Tour
 
   async function onSubmit(v: ResultsValues) {
     try {
-      await api.saveResults(tournament.id, v.rows);
+      await api.saveResults(
+        tournament.id,
+        v.rows.map((r) => ({ ...r, rank: r.rank ?? 0 })),
+      );
       toast.success("Results saved", "Leaderboard updated and tournament marked completed.");
       onSaved();
     } catch (e) {
@@ -140,7 +145,7 @@ function ResultsEntry({ tournament, regs, results, onSaved }: { tournament: Tour
           ? `Enter kills only. Each team gets ${formatINR(perKillPrize)} per kill, and ranks are set by kills when you save.`
           : killBased
             ? `Enter the survival prize for the winners only. Every team with a survival prize of 0 gets ${formatINR(perKillPrize)} per kill automatically. Kills don't change points.`
-            : "Teams are ranked by placement points; total = placement points. Kills are recorded for the leaderboard only and don't change points or prizes."}
+            : "Only teams you give a rank to are ranked; leave Rank blank for the rest. Total = placement points. Kills are recorded for the leaderboard only and don't change points or prizes."}
       </p>
       <Table caption="Results entry" labels={labels}>
         <THead>
@@ -185,7 +190,7 @@ function ResultsEntry({ tournament, regs, results, onSaved }: { tournament: Tour
                 </TD>
                 {survivalBased && (
                   <TD>
-                    <Input aria-label={`Rank for ${r.teamName}`} type="number" min={1} className="h-9" containerClassName="w-32 md:w-auto" error={e?.rank?.message} {...register(`rows.${i}.rank` as const, n)} />
+                    <Input aria-label={`Rank for ${r.teamName}`} type="number" min={1} placeholder="-" className="h-9" containerClassName="w-32 md:w-auto" error={e?.rank?.message} {...register(`rows.${i}.rank` as const, { setValueAs: (x) => (x === "" || x == null ? undefined : Number(x)) })} />
                   </TD>
                 )}
                 <TD>

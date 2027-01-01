@@ -22,6 +22,7 @@ const podium: Record<number, { row: string; text: string; label: string }> = {
 };
 
 function RankCell({ rank }: { rank: number }) {
+  if (!rank) return <span className="text-muted" aria-label="Not ranked">-</span>;
   const p = podium[rank];
   if (!p) return <span className="tabular-nums text-muted">#{rank}</span>;
   const Icon = rank === 1 ? Crown : Medal;
@@ -80,7 +81,7 @@ function ResultsTable({ results, showPoints }: { results: Result[]; showPoints: 
       </div>
       <ol className="space-y-2 md:hidden" aria-label="Tournament results">
         {results.map((r) => (
-          <li key={r.teamName} className={cn("rounded-xl border border-border bg-surface p-3", podium[r.rank]?.row, r.rank <= 3 && "border-transparent")}>
+          <li key={r.teamName} className={cn("rounded-xl border border-border bg-surface p-3", podium[r.rank]?.row, podium[r.rank] && "border-transparent")}>
             <div className="flex items-center justify-between gap-2">
               <RankCell rank={r.rank} />
               <span className="font-display text-xl font-semibold tracking-tight tabular-nums">
